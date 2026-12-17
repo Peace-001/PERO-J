@@ -1,0 +1,28 @@
+# Security-critical paths require mandatory review by the responsible maintainers (see TEAM.md)
+
+# Default owners for everything in the repo
+*                       @stellar-oracle/maintainers
+
+# Smart contracts
+/contracts/             @stellar-oracle/contracts-maintainers
+
+# Oracle service (adapters, workers, core)
+/oracle/                @stellar-oracle/oracle-maintainers
+
+# Indexer database migrations
+/indexer/migrations/    @stellar-oracle/indexer-maintainers
+
+# Infrastructure / deployment manifests
+/k8s/                   @stellar-oracle/infra-maintainers
+
+# CI/CD workflows
+/.github/workflows/     @stellar-oracle/infra-maintainers
+
+# Issue templates and repository configuration
+/.github/               @stellar-oracle/maintainers
+
+# Security policy and disclosure process
+/SECURITY.md            @stellar-oracle/security-maintainers
+
+# Documentation
+/docs/                  @stellar-oracle/maintainers
