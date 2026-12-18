@@ -593,3 +593,7 @@ PRs welcome. Please open an issue first for large changes.
 - #1198: feat(monitoring): configure alert rules for indexer stall (lag > 100 ledgers) and RPC failure bursts
 <!-- handsoff-issue-1200 -->
 - #1200: feat(monitoring): implement Grafana dashboards for pipeline health, oracle states, and business KPIs
+# Environment validation
+
+Validate a local environment file with `node scripts/check-env.mjs --mode=local`.
+Use `--mode=staging` or `--mode=mainnet` for deployment configuration checks.

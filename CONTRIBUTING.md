@@ -311,3 +311,7 @@ A pull request should:
 ## Questions
 
 If anything here is unclear, open an issue and we'll be happy to help.
+# Environment setup
+
+Copy `.env.example` to `.env`, fill in local values, then run
+`node scripts/check-env.mjs --mode=local` before starting the services.
