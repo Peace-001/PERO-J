@@ -206,6 +206,9 @@ placing it in a `.env` file next to `docker-compose.yml` (see `.env.example`):
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `peroj` | PostgreSQL credentials/database |
 | `DATABASE_URL` | `postgres://peroj:peroj@postgres:5432/peroj` | Indexer DB connection string |
 | `DATABASE_POOL_SIZE` | `5` | Indexer Postgres pool size (migrate) / `20` (indexer) |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | `15000` | Maximum duration of one PostgreSQL statement |
+| `DATABASE_SSL` | `false` | PostgreSQL TLS mode: `true`/`require` enables TLS; `verify-full` validates the server certificate and hostname |
+| `DATABASE_CA_CERT` | _(empty)_ | Optional PEM CA certificate path for PostgreSQL TLS verification |
 | `NETWORK_PASSPHRASE` | `Standalone Network ; February 2017` | Sandbox network passphrase |
 | `START_LEDGER` | `1` | Ledger to start indexing from |
 | `POLL_MS` | `5000` | Indexer poll interval (ms) |

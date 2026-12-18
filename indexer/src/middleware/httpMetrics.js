@@ -7,6 +7,14 @@ registerGauge("db_pool_active_connections", "Active (checked-out) DB pool connec
   return m.active ?? m.total - m.idle ?? NaN;
 });
 
+for (const [name, key, help] of [
+  ["db_pool_total_connections", "totalCount", "Total PostgreSQL pool connections"],
+  ["db_pool_idle_connections", "idleCount", "Idle PostgreSQL pool connections"],
+  ["db_pool_waiting_requests", "waitingCount", "Requests waiting for a PostgreSQL connection"],
+]) {
+  registerGauge(name, help, () => db.getPoolMetrics?.()?.[key] ?? NaN);
+}
+
 /** Low-cardinality route label: matched route pattern, else a bounded fallback. */
 function routeLabel(req) {
   if (req.route?.path) return `${req.baseUrl || ""}${req.route.path}`;
