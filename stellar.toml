@@ -7,8 +7,13 @@ NETWORK_PASSPHRASE = "Public Global Stellar Network ; September 2015"
 
 # Project name (SEP-1 ORG_NAME)
 ORG_NAME = "PERO-J"
-ORG_URL = "https://github.com/PERO-J"
+ORG_URL = "https://github.com/john2ydep2-gt/PERO-J"
 ORG_DESCRIPTION = "Human-readable PERO-J contract events on Stellar."
+
+[DOCUMENTATION]
+ORG_OFFICIAL_EMAIL = ""
+ORG_GITHUB = "john2ydep2-gt"
+ORG_LICENSE = ""
 
 # Deployed PERO-J explorer contract on Stellar mainnet.
 # Set EXPLORER_CONTRACT_ID in .env to the value printed by `make deploy`.
