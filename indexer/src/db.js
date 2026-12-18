@@ -311,6 +311,45 @@ const migrations = [
 
     `,
   },
+  {
+    id: 18,
+    name: "oracle_consumed_nonce_retention",
+    sql: `
+      CREATE TABLE IF NOT EXISTS oracle_consumed_nonces (
+        id BIGSERIAL PRIMARY KEY,
+        provider_id TEXT NOT NULL,
+        nonce TEXT NOT NULL,
+        market_id TEXT NOT NULL,
+        chain_id BIGINT NOT NULL,
+        domain_separator TEXT NOT NULL,
+        signed_at TIMESTAMPTZ NOT NULL,
+        consumed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT oracle_consumed_nonces_provider_nonce_key UNIQUE (provider_id, nonce)
+      );
+      CREATE INDEX IF NOT EXISTS idx_oracle_consumed_nonces_consumed_at
+        ON oracle_consumed_nonces (consumed_at);
+      CREATE OR REPLACE FUNCTION prune_expired_oracle_nonces(p_retention_hours INT DEFAULT 24)
+      RETURNS BIGINT LANGUAGE plpgsql AS $$
+      DECLARE deleted_count BIGINT := 0; batch_count BIGINT;
+      BEGIN
+        IF p_retention_hours IS NULL OR p_retention_hours < 24 THEN
+          RAISE EXCEPTION 'oracle nonce retention must be at least 24 hours';
+        END IF;
+        LOOP
+          WITH batch AS (
+            SELECT ctid FROM oracle_consumed_nonces
+            WHERE consumed_at < NOW() - make_interval(hours => p_retention_hours)
+            ORDER BY consumed_at LIMIT 5000 FOR UPDATE SKIP LOCKED
+          )
+          DELETE FROM oracle_consumed_nonces n USING batch b WHERE n.ctid = b.ctid;
+          GET DIAGNOSTICS batch_count = ROW_COUNT;
+          deleted_count := deleted_count + batch_count;
+          EXIT WHEN batch_count = 0;
+        END LOOP;
+        RETURN deleted_count;
+      END $$;
+    `,
+  },
 ];
 
 process.on("unhandledRejection", async (err) => {
@@ -1352,6 +1391,32 @@ export const db = {
       FROM dispute_bonds
     `);
     return rows[0];
+  },
+
+  async isNonceConsumed(providerId, nonce) {
+    const { rowCount } = await pool.query(
+      "SELECT 1 FROM oracle_consumed_nonces WHERE provider_id = $1 AND nonce = $2 LIMIT 1",
+      [providerId, nonce],
+    );
+    return rowCount > 0;
+  },
+
+  async recordOracleNonce({ provider_id, nonce, market_id, chain_id, timestamp }) {
+    const { rows } = await pool.query(
+      `INSERT INTO oracle_consumed_nonces
+         (provider_id, nonce, market_id, chain_id, domain_separator, signed_at)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [provider_id, nonce, market_id, chain_id, "PERO-J_ORACLE_ATTESTATION_V1", timestamp],
+    );
+    return rows[0];
+  },
+
+  async pruneExpiredOracleNonces(retentionHours = 24) {
+    const { rows } = await pool.query(
+      "SELECT prune_expired_oracle_nonces($1) AS deleted_count",
+      [retentionHours],
+    );
+    return Number(rows[0]?.deleted_count ?? 0);
   },
 
   /**

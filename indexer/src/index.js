@@ -13,6 +13,18 @@ import { health } from "./health-state.js";
 
 dotenv.config();
 
+const NONCE_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+function startNoncePruner(database) {
+  const prune = () => database.pruneExpiredOracleNonces().catch((err) => {
+    console.error("[oracle nonce retention] prune failed:", err.message);
+  });
+  void prune();
+  const timer = setInterval(prune, NONCE_PRUNE_INTERVAL_MS);
+  timer.unref?.();
+  return () => clearInterval(timer);
+}
+
 export { health };
 
 const RPC_URL = process.env.SOROBAN_RPC_URL || "https://soroban-testnet.stellar.org";
@@ -267,6 +279,7 @@ async function run() {
 
   const stopDlqWorker = startDlqRetryWorker(db, (payload) => db.upsertEvent(payload));
   const stopDriftDetector = startDriftDetector(db);
+  const stopNoncePruner = startNoncePruner(db);
 
   await validateNetwork(rpc);
 
@@ -324,6 +337,7 @@ async function run() {
 
   stopDlqWorker();
   stopDriftDetector();
+  stopNoncePruner();
   await db.close();
   process.exit(lockLost ? 1 : 0);
 }
