@@ -25,6 +25,7 @@ const pool = new pg.Pool({
 
 export const metrics = {
   startedAt: Date.now(),
+  oracleDryRunMode: process.env.ORACLE_DRY_RUN === "true" ? 1 : 0,
   lastPollAt: null,
   polls: 0,
   pollErrors: 0,
@@ -71,6 +72,10 @@ export async function finalizeOnce(
   db = pool,
   finalizeAll = finalizeUncontestedMarkets,
 ) {
+  if (process.env.ORACLE_DRY_RUN === "true") {
+    metrics.lastFinalizeAt = Date.now();
+    return;
+  }
   const { finalized, failed } = await finalizeAll(db);
   metrics.marketsFinalized += finalized;
   metrics.finalizeErrors += failed;
@@ -144,7 +149,10 @@ async function run() {
   const server = http
     .createServer((req, res) => {
       res.setHeader("Content-Type", "application/json");
-      if (req.url === "/health") {
+      if (req.url === "/metrics") {
+        res.setHeader("Content-Type", "text/plain; version=0.0.4");
+        res.end(`oracle_dry_run_mode ${metrics.oracleDryRunMode}\n`);
+      } else if (req.url === "/health") {
         res.end(JSON.stringify({
             status: "ok",
             ...metrics,
