@@ -248,13 +248,26 @@ function runSimulation(numEvents = 500, seed = 12345) {
   console.log(`\n STATUS: INVARIANT FULLY PRESERVED (0 violations).`);
 }
 
-if (process.argv[1].endsWith("verify_invariants.js")) {
+if (process.argv[1]?.endsWith("verify_invariants.js")) {
   const args = process.argv.slice(2);
   let count = 500;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--events" && args[i + 1]) count = parseInt(args[i + 1], 10);
   }
-  runSimulation(count);
+  if (args.includes("--live")) {
+    import("../indexer/scripts/live-invariant-audit.js")
+      .then(({ auditLive }) => auditLive())
+      .then((report) => {
+        console.log(JSON.stringify(report));
+        if (report.status === "insolvent") process.exitCode = 1;
+      })
+      .catch((error) => {
+        console.error(JSON.stringify({ status: "audit_failed", error: error.name }));
+        process.exitCode = 2;
+      });
+  } else {
+    runSimulation(count);
+  }
 }
 
 export { InvariantEngine };
