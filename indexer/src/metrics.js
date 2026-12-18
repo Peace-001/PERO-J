@@ -1,11 +1,16 @@
 /** Minimal Prometheus counter registry (text exposition format). */
 const counters = new Map();
+const METRIC_NAME = /^[a-zA-Z_:][a-zA-Z0-9_:]*$/;
+const LABEL_NAME = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
+
+function validateMetricName(name) {
+  if (!METRIC_NAME.test(name)) throw new TypeError(`Invalid Prometheus metric name: ${name}`);
+}
 
 export function incCounter(name, help, labels = {}) {
+  validateMetricName(name);
   const c = counters.get(name) ?? { help, values: new Map() };
-  const key = Object.entries(labels)
-    .map(([k, v]) => `${k}="${String(v).replace(/(["\\])/g, '\\$1')}"`)
-    .join(',');
+  const key = labelKey(labels);
   c.values.set(key, (c.values.get(key) ?? 0) + 1);
   counters.set(name, c);
 }
@@ -34,11 +39,15 @@ const gauges = new Map();
 
 const labelKey = (labels) =>
   Object.entries(labels)
-    .map(([k, v]) => `${k}="${String(v).replace(/(["\\])/g, "\\$1").replace(/\n/g, "\\n")}"`)
+    .map(([k, v]) => {
+      if (!LABEL_NAME.test(k)) throw new TypeError(`Invalid Prometheus label name: ${k}`);
+      return `${k}="${String(v).replace(/(["\\])/g, "\\$1").replace(/\n/g, "\\n")}"`;
+    })
     .join(",");
 
 /** Add `n` to a counter (labelled). */
 export function addCounter(name, help, labels = {}, n = 1) {
+  validateMetricName(name);
   const c = counters.get(name) ?? { help, values: new Map() };
   const key = labelKey(labels);
   c.values.set(key, (c.values.get(key) ?? 0) + n);
@@ -47,6 +56,7 @@ export function addCounter(name, help, labels = {}, n = 1) {
 
 /** Record `value` (seconds) in a labelled histogram with cumulative buckets. */
 export function observeHistogram(name, help, labels, value, buckets = DEFAULT_BUCKETS) {
+  validateMetricName(name);
   const h = histograms.get(name) ?? { help, buckets, series: new Map() };
   const key = labelKey(labels);
   let s = h.series.get(key);
@@ -62,9 +72,25 @@ export function observeHistogram(name, help, labels, value, buckets = DEFAULT_BU
   histograms.set(name, h);
 }
 
-/** Register a gauge whose value is read lazily at scrape time. */
-export function registerGauge(name, help, getter) {
-  gauges.set(name, { help, getter });
+/** Register a scalar or labelled gauge callback, evaluated at scrape time. */
+export function registerGauge(name, help, getter, labels = {}) {
+  validateMetricName(name);
+  const gauge = gauges.get(name) ?? { help, series: new Map(), getters: [] };
+  gauge.getters.push({ getter, labels });
+  gauges.set(name, gauge);
+}
+
+/** Set one labelled gauge series. */
+export function setGauge(name, help, labels = {}, value) {
+  validateMetricName(name);
+  const gauge = gauges.get(name) ?? { help, series: new Map(), getters: [] };
+  gauge.help = help;
+  gauge.series.set(labelKey(labels), { labels, value });
+  gauges.set(name, gauge);
+}
+
+export function clearGauge(name) {
+  gauges.get(name)?.series.clear();
 }
 
 function renderHistogramsAndGauges() {
@@ -81,15 +107,26 @@ function renderHistogramsAndGauges() {
       out += `${name}_count${labels ? `{${labels}}` : ""} ${s.count}\n`;
     }
   }
-  for (const [name, { help, getter }] of gauges) {
-    let v;
-    try {
-      v = Number(getter());
-    } catch {
-      continue;
+  for (const [name, gauge] of gauges) {
+    const series = new Map(gauge.series);
+    for (const { getter, labels } of gauge.getters) {
+      try {
+        const result = getter();
+        const values = Array.isArray(result) ? result : [{ labels, value: result }];
+        for (const item of values) {
+          const itemLabels = item?.labels ?? labels;
+          const value = Number(item?.value);
+          if (Number.isFinite(value)) series.set(labelKey(itemLabels), { labels: itemLabels, value });
+        }
+      } catch {}
     }
-    if (!Number.isFinite(v)) continue;
-    out += `# HELP ${name} ${help}\n# TYPE ${name} gauge\n${name} ${v}\n`;
+    const values = [...series.values()].filter(({ value }) => Number.isFinite(Number(value)));
+    if (!values.length) continue;
+    out += `# HELP ${name} ${gauge.help}\n# TYPE ${name} gauge\n`;
+    for (const { labels, value } of values) {
+      const formatted = labelKey(labels);
+      out += `${name}${formatted ? `{${formatted}}` : ""} ${Number(value)}\n`;
+    }
   }
   return out;
 }
