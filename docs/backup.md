@@ -38,6 +38,7 @@ All settings are read from environment variables (see `.env.example`):
 | `BACKUP_S3_BUCKET` | _(unset)_ | S3 bucket for remote upload; upload is skipped when empty |
 | `BACKUP_S3_PREFIX` | `postgres-backups` | Key prefix inside the bucket |
 | `BACKUP_S3_REGION` | `us-east-1` | AWS region for the bucket |
+| `BACKUP_S3_SSE` | `aws:kms` | S3 server-side encryption mode for dumps, checksums, and safety-net WAL uploads |
 
 `DATABASE_URL` is parsed automatically when the individual `PG*` variables are
 not explicitly set.
