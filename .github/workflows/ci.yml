@@ -90,7 +90,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.12.0
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install dependencies
@@ -141,7 +141,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.12.0
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - name: Install dependencies
@@ -192,7 +192,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.12.0
           cache: npm
           cache-dependency-path: indexer/package-lock.json
       - name: Install dependencies
@@ -217,7 +217,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.12.0
           cache: npm
           cache-dependency-path: oracle/package-lock.json
       - name: Install dependencies
@@ -240,10 +240,30 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.12.0
           cache: npm
           cache-dependency-path: db/package-lock.json
       - name: Install dependencies
         run: npm ci
       - name: Lint migrations
         run: npm run lint:migrations
+
+  infra-lint:
+    name: Infrastructure validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Prometheus config and alert rules
+        run: |
+          docker run --rm -v "$PWD:/repo" -v "$PWD/infra/monitoring/alerts:/etc/prometheus/alerts:ro" -w /repo prom/prometheus:v2.53.0 promtool check config infra/monitoring/prometheus/prometheus.yml
+          docker run --rm -v "$PWD:/repo" -w /repo prom/prometheus:v2.53.0 promtool check rules infra/monitoring/alerts/*.yml
+      - name: Install kubeconform and shellcheck
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | sudo tar -xz -C /usr/local/bin kubeconform
+          sudo apt-get update && sudo apt-get install -y shellcheck
+      - name: Validate Kubernetes and shell files
+        run: |
+          kubeconform -strict -ignore-missing-schemas -summary k8s
+          find scripts tests -type f -name '*.sh' -print0 | xargs -0 shellcheck
+      - name: Lint Dockerfiles
+        run: docker run --rm -i hadolint/hadolint < frontend/Dockerfile.prod
