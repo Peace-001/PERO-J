@@ -9,6 +9,7 @@ import {
   getBondAuditConfig,
   startBondEscrowAudit,
 } from "./workers/bond-escrow-audit.ts";
+import { adapterMetrics } from "./adapters/metrics.js";
 import { challengeWindowSeconds } from "./challenge-window.js";
 import { finalizeUncontestedMarkets } from "./workers/auto-finalizer.js";
 import { submitExpiredMarket } from "./workers/auto-submitter.js";
@@ -34,6 +35,24 @@ export const metrics = {
   marketsFinalized: 0,
   finalizeErrors: 0,
 };
+
+const COUNTER_METRICS = {
+  polls: "oracle_polls_total",
+  pollErrors: "oracle_poll_errors_total",
+  marketsSubmitted: "oracle_markets_submitted_total",
+  resolutionHalts: "oracle_resolution_halts_total",
+  marketsFinalized: "oracle_markets_finalized_total",
+  finalizeErrors: "oracle_finalize_errors_total",
+};
+
+/** Daemon counters plus per-adapter request metrics, in Prometheus text format. */
+export function renderPrometheus() {
+  const lines = [];
+  for (const [key, name] of Object.entries(COUNTER_METRICS)) {
+    lines.push(`# TYPE ${name} counter`, `${name} ${metrics[key]}`);
+  }
+  return `${lines.join("\n")}\n${adapterMetrics.render()}`;
+}
 
 /**
  * Scan for expired open markets and submit each one, stopping as soon as
@@ -143,6 +162,11 @@ async function run() {
 
   const server = http
     .createServer((req, res) => {
+      if (req.url === "/metrics") {
+        res.setHeader("Content-Type", "text/plain; version=0.0.4; charset=utf-8");
+        res.end(renderPrometheus());
+        return;
+      }
       res.setHeader("Content-Type", "application/json");
       if (req.url === "/health") {
         res.end(JSON.stringify({

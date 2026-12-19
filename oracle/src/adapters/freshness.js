@@ -1,3 +1,5 @@
+import { adapterMetrics, ERROR_CLASS } from "./metrics.js";
+
 const DEFAULT_MAX_AGE_MS = 10 * 60 * 1000;
 // Tolerated clock drift between a provider and this host (for example NTP skew),
 // so a response stamped slightly in the future is not rejected as invalid.
@@ -78,6 +80,7 @@ export async function fetchFreshFromAdapters(
         return response;
       }
 
+      adapterMetrics.record(adapter.name ?? "unnamed", "stale", undefined, ERROR_CLASS.STALE_DATA);
       failures.push(
         new Error(`Oracle adapter "${adapter.name ?? "unnamed"}" returned stale or invalid data`),
       );
