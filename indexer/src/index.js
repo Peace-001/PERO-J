@@ -44,43 +44,73 @@ export const health = {
 
 /**
  * Recursively walk decoded topic/data values and collect every Stellar
- * public key (strkey `G…`, 56 chars) found in the structure.
+ * public key (strkey `G…`, 56 chars) and optionally contract addresses
+ * (strkey `C…`, 56 chars) found in the structure.
  *
  * Handles nested arrays and plain objects so addresses embedded in
  * structs, vectors, and maps are all discovered.
  *
  * @param {*} values - Decoded value(s) to scan.
  * @param {Set<string>} [found] - Accumulator for deduplication.
- * @returns {string[]} Deduplicated list of Stellar public keys.
+ * @param {object} [opts]
+ * @param {boolean} [opts.includeContracts=true] - Whether to collect C… contract addresses.
+ * @param {number} [opts.maxDepth=32] - Maximum recursion depth before bailing out.
+ * @param {WeakSet} [opts._visited] - Internal cycle-detection set (do not pass externally).
+ * @param {number} [opts._depth=0] - Internal recursion depth counter (do not pass externally).
+ * @returns {string[]} Deduplicated list of Stellar strkeys.
  */
-export function extractAddresses(values, found = new Set()) {
+export function extractAddresses(values, found = new Set(), { includeContracts = true, maxDepth = 32, _visited = new WeakSet(), _depth = 0 } = {}) {
+  if (_depth > maxDepth) {
+    return [...found];
+  }
+
   if (values === null || values === undefined) {
     return [...found];
   }
 
   if (typeof values === "string") {
-    if (values.length === 56 && values.startsWith("G")) {
-      try {
-        if (StrKey.isValidEd25519PublicKey(values)) {
-          found.add(values);
+    if (values.length === 56) {
+      if (values.startsWith("G")) {
+        try {
+          if (StrKey.isValidEd25519PublicKey(values)) {
+            found.add(values);
+          }
+        } catch {
+          // Not a valid strkey — ignore.
         }
-      } catch {
-        // Not a valid strkey — ignore.
+      } else if (includeContracts && values.startsWith("C")) {
+        try {
+          if (StrKey.isValidContract(values)) {
+            found.add(values);
+          }
+        } catch {
+          // Not a valid strkey — ignore.
+        }
       }
     }
     return [...found];
   }
 
+  const opts = { includeContracts, maxDepth, _visited, _depth: _depth + 1 };
+
   if (Array.isArray(values)) {
+    if (_visited.has(values)) {
+      return [...found];
+    }
+    _visited.add(values);
     for (const item of values) {
-      extractAddresses(item, found);
+      extractAddresses(item, found, opts);
     }
     return [...found];
   }
 
   if (typeof values === "object") {
+    if (_visited.has(values)) {
+      return [...found];
+    }
+    _visited.add(values);
     for (const value of Object.values(values)) {
-      extractAddresses(value, found);
+      extractAddresses(value, found, opts);
     }
   }
 
