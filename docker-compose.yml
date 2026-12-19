@@ -8,6 +8,7 @@
 #   • Redis       (provisioned for caching / rate-limit use)
 #   • Soroban     (stellar/quickstart local sandbox node)
 #   • Indexer     (Node.js API + poller, hot-reload via node --watch)
+#   • Oracle      (optional, `--profile oracle`: market submission + monitors)
 #   • Frontend    (Vite + React dev server, hot-reload)
 #   • Seed        (one-shot: pre-seeds test markets + simulated user accounts)
 #
@@ -122,6 +123,33 @@ services:
       - ./indexer:/app
       # Keep the container-installed node_modules; don't shadow with host's.
       - /app/node_modules
+
+  # ── Oracle daemon (optional: `docker compose --profile oracle up`) ──────────
+  # Submits and finalizes markets with the hot wallet, so it only starts when
+  # the `oracle` profile is requested and ORACLE_HOT_WALLET_SECRET is set.
+  oracle:
+    profiles: ["oracle"]
+    build:
+      context: ./oracle
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://peroj:peroj@postgres:5432/peroj}
+      SOROBAN_RPC_URL: ${RPC_URL:-http://soroban:8000/soroban/rpc}
+      NETWORK_PASSPHRASE: ${NETWORK_PASSPHRASE:-Standalone Network ; February 2017}
+      ORACLE_CONTRACT_ID: ${ORACLE_CONTRACT_ID:-}
+      PERO_MARKET_CONTRACT_ID: ${PERO_MARKET_CONTRACT_ID:-}
+      ORACLE_COUNCIL_ROSTER: ${ORACLE_COUNCIL_ROSTER:-}
+      ORACLE_COUNCIL_QUORUM: ${ORACLE_COUNCIL_QUORUM:-}
+      PAGERDUTY_ROUTING_KEY: ${PAGERDUTY_ROUTING_KEY:-}
+      ORACLE_HOT_WALLET_SECRET: ${ORACLE_HOT_WALLET_SECRET:?set ORACLE_HOT_WALLET_SECRET to run the oracle}
+    ports:
+      - "9101:9101"
 
   # ── Seed (one-shot: pre-seeds test markets + simulated user accounts) ──────
   seed:

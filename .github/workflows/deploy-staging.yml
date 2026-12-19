@@ -54,6 +54,7 @@ env:
   # docker/metadata-action to lower-case the image ref.
   INDEXER_IMAGE: ghcr.io/${{ github.repository_owner }}/pero-j-indexer
   FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/pero-j-frontend
+  ORACLE_IMAGE: ghcr.io/${{ github.repository_owner }}/pero-j-oracle
   STAGING_NAMESPACE: pero-j-staging
 
 jobs:
@@ -97,6 +98,18 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build & push oracle image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./oracle
+          file: ./oracle/Dockerfile
+          push: true
+          tags: |
+            ${{ env.ORACLE_IMAGE }}:${{ steps.meta.outputs.sha }}
+            ${{ env.ORACLE_IMAGE }}:staging
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: Build & push frontend image (production)
         uses: docker/build-push-action@v6
         with:
@@ -114,6 +127,7 @@ jobs:
           echo "### Built images" >> "$GITHUB_STEP_SUMMARY"
           echo "- \`${{ env.INDEXER_IMAGE }}:${{ steps.meta.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- \`${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`${{ env.ORACLE_IMAGE }}:${{ steps.meta.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
 
   # ─────────────────────────────────────────────────────────────────────────
   # 2. Deploy updated containers to the staging cluster and run smoke tests.
