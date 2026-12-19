@@ -227,14 +227,12 @@ export function isExplorerUpdateEvent(ev) {
 }
 
 let shuttingDown = false;
-let stopCouncilInactivityMonitor;
 
 function gracefulShutdown() {
   if (shuttingDown) {
     return;
   }
   shuttingDown = true;
-  stopCouncilInactivityMonitor?.();
   console.log("Shutdown signal received, finishing current iteration…");
 }
 
@@ -270,18 +268,9 @@ async function run() {
 
   await validateNetwork(rpc);
 
-  const councilMonitorConfig = getCouncilInactivityConfig();
-  if (councilMonitorConfig) {
-    stopCouncilInactivityMonitor = startCouncilInactivityMonitor({
-      fetchActive: oracleDisputes.fetchActive,
-      config: councilMonitorConfig,
-    });
-    console.log("[oracle monitor] council inactivity monitoring enabled");
-  } else {
-    console.warn(
-      "[oracle monitor] disabled: configure ORACLE_CONTRACT_ID, PAGERDUTY_ROUTING_KEY, and ORACLE_COUNCIL_ROSTER",
-    );
-  }
+  // Council inactivity paging runs only in the oracle daemon
+  // (oracle/src/monitors/council-inactivity.ts). Running a second copy here
+  // would page twice for the same dispute.
 
   const persisted = await db.getCursor();
   let cursor = persisted ?? (START_LEDGER || (await rpc.getLatestLedger()).sequence - 100);
