@@ -518,6 +518,46 @@ export const db = {
   },
 
   /**
+   * Read the persisted backfill checkpoint from the indexer_state table.
+   * The checkpoint is the last ledger successfully committed during a backfill
+   * run, so a re-run can resume instead of re-processing already-indexed ranges.
+   * Uses pool.query — safe to call outside of init().
+   * @returns {Promise<number|null>} The last committed backfill ledger, or null.
+   */
+  async getBackfillCheckpoint() {
+    const { rows } = await pool.query(
+      "SELECT value FROM indexer_state WHERE key = 'backfill_checkpoint'"
+    );
+    if (!rows.length) {
+      return null;
+    }
+    const checkpoint = parseInt(rows[0].value, 10);
+    if (Number.isNaN(checkpoint)) {
+      console.warn(
+        `Invalid backfill_checkpoint value in indexer_state: ${rows[0].value} — ignoring`
+      );
+      return null;
+    }
+    return checkpoint;
+  },
+
+  /**
+   * Persist the backfill checkpoint so a subsequent run can resume from the
+   * last committed ledger without duplicating already-indexed ranges.
+   * Uses pool.query — safe to call outside of init().
+   * @param {number} ledger - Last successfully committed ledger sequence number.
+   * @returns {Promise<void>}
+   */
+  async setBackfillCheckpoint(ledger) {
+    await pool.query(
+      `INSERT INTO indexer_state (key, value)
+       VALUES ('backfill_checkpoint', $1)
+       ON CONFLICT (key) DO UPDATE SET value = $1`,
+      [String(ledger)]
+    );
+  },
+
+  /**
    * Read the persisted indexer cursor from the indexer_state table.
    * Uses pool.query — safe to call outside of init().
    * @returns {Promise<number|null>} The last successfully indexed ledger, or null.
