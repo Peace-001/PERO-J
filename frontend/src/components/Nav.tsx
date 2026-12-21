@@ -179,6 +179,9 @@ export default function Nav() {
           <NavLink to="/contracts" onClick={() => setMenuOpen(false)} style={({ isActive }) => linkStyle(isActive)}>
             Contracts
           </NavLink>
+          <NavLink to="/settings" onClick={() => setMenuOpen(false)} style={({ isActive }) => linkStyle(isActive)}>
+            Settings
+          </NavLink>
           <form onSubmit={search} className="nav-search" role="search">
             <label htmlFor="nav-search-input" className="sr-only">
               Search contract ID or wallet address
