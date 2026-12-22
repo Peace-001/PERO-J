@@ -1,5 +1,3 @@
-'use strict';
-
 /**
  * ABI cache for the indexer.
  *
@@ -9,10 +7,10 @@
  * quickly instead of waiting for the full cache window to expire.
  */
 
-const ABI_TTL_MS = 60 * 1000;
-const NOT_REGISTERED_TTL_MS = 2000;
+export const ABI_TTL_MS = 60 * 1000;
+export const NOT_REGISTERED_TTL_MS = 2000;
 
-class AbiCache {
+export class AbiCache {
   constructor({ ttlMs = ABI_TTL_MS, notRegisteredTtlMs = NOT_REGISTERED_TTL_MS } = {}) {
     this.ttlMs = ttlMs;
     this.notRegisteredTtlMs = notRegisteredTtlMs;
@@ -50,8 +48,4 @@ class AbiCache {
   }
 }
 
-module.exports = {
-  AbiCache,
-  ABI_TTL_MS,
-  NOT_REGISTERED_TTL_MS,
-};
+export default AbiCache;

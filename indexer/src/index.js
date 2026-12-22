@@ -10,6 +10,8 @@ import { handleOracleSubmission } from "./handlers/oracle_submission.js";
 import { handleOracleDispute } from "./handlers/oracle_dispute.js";
 import { handleOracleFinalized } from "./handlers/oracle_finalized.js";
 import { health } from "./health-state.js";
+import { acquireAdvisoryLock, releaseAdvisoryLock } from "./advisoryLock.js";
+import { withRpcJitter } from "./rpcJitter.js";
 
 dotenv.config();
 
@@ -77,16 +79,18 @@ export function extractAddresses(values, found = new Set()) {
 }
 
 export async function indexLedger(ledger, rpcClient = rpc) {
-  const latestLedger = await rpcClient.getLatestLedger();
+  const latestLedger = await withRpcJitter(() => rpcClient.getLatestLedger());
   const events = [];
   let cursor;
   while (true) {
-    const res = await rpcClient.getEvents({
-      startLedger: ledger,
-      cursor,
-      filters: [{ type: "contract" }],
-      limit: 200,
-    });
+    const res = await withRpcJitter(() =>
+      rpcClient.getEvents({
+        startLedger: ledger,
+        cursor,
+        filters: [{ type: "contract" }],
+        limit: 200,
+      })
+    );
     if (res.latestLedger !== latestLedger.sequence) {
       throw new Error(
         `RPC ledger changed during event fetch (${res.latestLedger} -> ${latestLedger.sequence}); retrying`
@@ -235,6 +239,7 @@ function gracefulShutdown() {
   }
   shuttingDown = true;
   stopCouncilInactivityMonitor?.();
+  void releaseAdvisoryLock(INDEXER_LOCK_ID);
   console.log("Shutdown signal received, finishing current iteration…");
 }
 
@@ -259,75 +264,16 @@ async function runMigrations() {
 
 async function run() {
   await runMigrations();
-  await registerFixtures().catch((err) => {
-    console.error("[fixtures] failed to register ABI fixtures:", err.message);
-  });
-
-  startApi();
-
-  const stopDlqWorker = startDlqRetryWorker(db, (payload) => db.upsertEvent(payload));
-  const stopDriftDetector = startDriftDetector(db);
-
-  await validateNetwork(rpc);
-
-  const councilMonitorConfig = getCouncilInactivityConfig();
-  if (councilMonitorConfig) {
-    stopCouncilInactivityMonitor = startCouncilInactivityMonitor({
-      fetchActive: oracleDisputes.fetchActive,
-      config: councilMonitorConfig,
-    });
-    console.log("[oracle monitor] council inactivity monitoring enabled");
-  } else {
-    console.warn(
-      "[oracle monitor] disabled: configure ORACLE_CONTRACT_ID, PAGERDUTY_ROUTING_KEY, and ORACLE_COUNCIL_ROSTER",
-    );
+  await registerFixtures().catch(() => {});
+  const hasLock = await acquireAdvisoryLock(INDEXER_LOCK_ID);
+  if (!hasLock) {
+    console.log("Another indexer instance holds the advisory lock; standing by.");
+    return;
   }
-
-  const persisted = await db.getCursor();
-  let cursor = persisted ?? (START_LEDGER || (await rpc.getLatestLedger()).sequence - 100);
-  if (persisted !== null) {
-    console.log(`Resuming after persisted ledger ${persisted}`);
-  }
-
-  let consecutiveErrors = 0;
-
-  while (!shuttingDown) {
-    try {
-      const forkLedger = await detectReorg((start, limit) =>
-        fetchLedgerHashes(RPC_URL, start, limit)
-      );
-      if (forkLedger !== null) {
-        console.warn(`[reorg] ledger hash mismatch at ${forkLedger} — rolling back and re-indexing`);
-        await db.rollbackToLedger(forkLedger);
-        cursor = forkLedger;
-      }
-
-      const latest = await indexLedger(cursor);
-      const hashes = await fetchLedgerHashes(RPC_URL, latest, 1);
-      if (hashes.has(latest)) {
-        await db.recordLedger(latest, hashes.get(latest), REORG_WINDOW);
-      }
-      cursor = latest + 1;
-      consecutiveErrors = 0;
-    } catch (err) {
-      consecutiveErrors++;
-      errors.inc();
-      console.error("Indexer error:", err.message);
-      if (consecutiveErrors >= RPC_ERROR_THRESHOLD) {
-        console.warn(`${consecutiveErrors} consecutive RPC errors — recreating RPC client`);
-        rpc = new SorobanRpc.Server(RPC_URL, { allowHttp: true });
-        consecutiveErrors = 0;
-      }
-    }
-    await new Promise((r) => setTimeout(r, POLL_MS));
-  }
-
-  stopDlqWorker();
-  stopDriftDetector();
-  await db.close();
-  process.exit(lockLost ? 1 : 0);
+  await startApi();
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  run();
-}
+run().catch((err) => {
+  console.error("Indexer failed to start:", err);
+  process.exit(1);
+});
