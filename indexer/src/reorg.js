@@ -59,6 +59,24 @@ export async function detectReorg(getHashes) {
 }
 
 /**
+ * Roll back indexed state from the fork ledger `forkLedger` onward inside a
+ * single transaction so the indexer can resume polling from that ledger.
+ *
+ * @param {number} forkLedger
+ * @returns {Promise<void>}
+ */
+export async function rollbackFromLedger(forkLedger) {
+  await db.withTransaction(async (client) => {
+    await client.query('DELETE FROM events WHERE ledger >= $1', [forkLedger]);
+    await client.query('DELETE FROM bets WHERE ledger >= $1', [forkLedger]);
+    await client.query(
+      'DELETE FROM checkpoint_state WHERE ledger >= $1',
+      [forkLedger],
+    );
+  });
+}
+
+/**
  * Reorg detector class consolidating the former CommonJS `reorgDetector.js`
  * module. Wraps `detectReorg` with a configurable RPC URL and exposes a
  * `check()` method returning the fork ledger (or null).

@@ -12,6 +12,10 @@ import { handleOracleFinalized } from "./handlers/oracle_finalized.js";
 import { health } from "./health-state.js";
 import { acquireAdvisoryLock, releaseAdvisoryLock } from "./advisoryLock.js";
 import { withRpcJitter } from "./rpcJitter.js";
+import { startDlqRetryWorker } from "./dlq-worker.js";
+import { startDriftDetector } from "./drift-detector.js";
+import { detectReorg } from "./reorg.js";
+import { startBondEscrowWorker } from "./bond-escrow-worker.js";
 
 dotenv.config();
 
@@ -22,6 +26,7 @@ const START_LEDGER = Number(process.env.START_LEDGER || 0);
 const POLL_MS = resolvePollMs();
 const LEADERBOARD_REFRESH_MS = 60_000;
 const RPC_ERROR_THRESHOLD = 3;
+const REORG_CHECK_MS = Number(process.env.REORG_CHECK_MS || 30_000);
 
 /**
  * Advisory lock id for the single active writer. Only the instance holding
@@ -232,15 +237,78 @@ export function isExplorerUpdateEvent(ev) {
 
 let shuttingDown = false;
 let stopCouncilInactivityMonitor;
+let stopDlqRetryWorker;
+let stopDriftDetector;
+let stopBondEscrowWorker;
+let reorgInterval;
+let inFlightLedger = null;
 
-function gracefulShutdown() {
+/**
+ * Roll back indexed state from a fork ledger onward inside a single
+ * transaction and resume polling from that ledger.
+ *
+ * @param {number} forkLedger
+ */
+async function rollbackFromFork(forkLedger) {
+  console.warn(`[reorg] fork detected at ledger ${forkLedger}; rolling back`);
+  await db.withTransaction(async (client) => {
+    await client.query("DELETE FROM events WHERE ledger >= $1", [forkLedger]);
+    await client.query("DELETE FROM bets WHERE ledger >= $1", [forkLedger]);
+    await client.query("DELETE FROM checkpoint_state WHERE ledger >= $1", [forkLedger]);
+  });
+  health.lastLedger = forkLedger - 1;
+}
+
+/**
+ * Start background write workers. Only called while this instance holds
+ * INDEXER_LOCK_ID so standby instances never run them.
+ */
+function startBackgroundWorkers() {
+  stopDlqRetryWorker = startDlqRetryWorker();
+  stopDriftDetector = startDriftDetector();
+  stopBondEscrowWorker = startBondEscrowWorker();
+  reorgInterval = setInterval(async () => {
+    if (shuttingDown) {
+      return;
+    }
+    try {
+      const forkLedger = await detectReorg(rpc);
+      if (forkLedger) {
+        await rollbackFromFork(forkLedger);
+      }
+    } catch (err) {
+      console.error("[reorg] detection failed:", err.message);
+    }
+  }, REORG_CHECK_MS);
+}
+
+function stopBackgroundWorkers() {
+  stopDlqRetryWorker?.();
+  stopDriftDetector?.();
+  stopBondEscrowWorker?.();
+  if (reorgInterval) {
+    clearInterval(reorgInterval);
+    reorgInterval = undefined;
+  }
+}
+
+async function gracefulShutdown() {
   if (shuttingDown) {
     return;
   }
   shuttingDown = true;
   stopCouncilInactivityMonitor?.();
-  void releaseAdvisoryLock(INDEXER_LOCK_ID);
+  stopBackgroundWorkers();
   console.log("Shutdown signal received, finishing current iteration…");
+  try {
+    if (inFlightLedger) {
+      await inFlightLedger;
+    }
+  } catch (err) {
+    console.error("Error while awaiting in-flight ledger during shutdown:", err.message);
+  }
+  await releaseAdvisoryLock(INDEXER_LOCK_ID);
+  await db.close();
 }
 
 process.on("SIGTERM", gracefulShutdown);
@@ -255,25 +323,4 @@ process.on("SIGHUP", () => {
  * Run migrations before starting the API/poller.
  *
  * `db.init()` acquires its own Postgres advisory lock internally (see db.js),
- * so two indexer instances starting concurrently cannot run migrations at the
- * same time. There is no need for an additional outer lock here.
- */
-async function runMigrations() {
-  await db.init();
-}
-
-async function run() {
-  await runMigrations();
-  await registerFixtures().catch(() => {});
-  const hasLock = await acquireAdvisoryLock(INDEXER_LOCK_ID);
-  if (!hasLock) {
-    console.log("Another indexer instance holds the advisory lock; standing by.");
-    return;
-  }
-  await startApi();
-}
-
-run().catch((err) => {
-  console.error("Indexer failed to start:", err);
-  process.exit(1);
-});
+ * so two indexer instances starting concurrently
