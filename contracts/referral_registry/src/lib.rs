@@ -169,4 +169,10 @@ impl ReferralRegistry {
     pub fn get_points(env: Env, user: Address) -> u32 {
         env.storage().persistent().get(&DataKey::Points(user)).unwrap_or(0)
     }
+
+    /// Returns the configured cooldown duration in seconds so the frontend can
+    /// render the remaining countdown when `CooldownActive` is returned.
+    pub fn get_cooldown(env: Env) -> u64 {
+        get(&env, &DataKey::Cooldown)
+    }
 }
