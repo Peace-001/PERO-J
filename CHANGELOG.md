@@ -1110,6 +1110,10 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Add oracle adapter contribution guidance ([`2861354`](../../commit/28613547112de02f8ad764c405b82e7a6db5d044))
+
+- Auto-update CHANGELOG.md [skip ci] ([`5646f5f`](../../commit/5646f5fe76e62b4590b2fa1406eb99a850168a6c))
+
 - Auto-update CHANGELOG.md [skip ci] ([`5dcbae8`](../../commit/5dcbae84f695ca0f81f4a178bb5e1164bc50c4fd))
 
 - Auto-update CHANGELOG.md [skip ci] ([`5a4f352`](../../commit/5a4f3520bcb101435f6109324e2eebed341e5413))
