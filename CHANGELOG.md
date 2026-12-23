@@ -1110,6 +1110,10 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`f99a2b6`](../../commit/f99a2b698f25598f3ffdfff68cc83766cb0f1620))
+
+- Auto-update CHANGELOG.md [skip ci] ([`ed7d5eb`](../../commit/ed7d5eb1acb88489d0caa551092eb4c7f8d31a6a))
+
 - Auto-update CHANGELOG.md [skip ci] ([`51c9ea9`](../../commit/51c9ea909d970ba93b679ed130f120fb3ce1e791))
 
 - Auto-update CHANGELOG.md [skip ci] ([`5da0500`](../../commit/5da0500e4fbefcdcdc1f5af438e48de33e977fe9))
@@ -1622,6 +1626,27 @@ Closes [#1195](../../issues/1195)
 
 
 ### Features
+
+- Finalize uncontested outcomes and return submitter bond ([`55716bc`](../../commit/55716bca7d25b772ce32893b4a952b0d66597c35))
+
+submit_outcome now records a Submission (submitter, outcome, bond,
+  challenge deadline) and moves the market to Submitted instead of
+  resolving it immediately. The new permissionless finalize_outcome
+  resolves the market once the challenge window has passed and returns
+  the submitter's bond, emitting oracle_finalized. challenge_outcome is
+  only accepted while the window is open.
+
+  Also fix existing bond accounting: the challenger's bond was recorded
+  as 0 so expire_council_dispute never refunded it, and the submitter's
+  bond had no refund path. Both are now refunded on expiry.
+
+  The market crate did not compile on main; fix the unclosed
+  current_odds, a stray duplicate submit_outcome signature, the truncated
+  test module, String::to_bytes (absent in soroban-sdk 21), and an
+  unfunded-bettor test.
+
+  Refs [#1135](../../issues/1135)
+
 
 - Add live market updates ([#1173](../../issues/1173)) ([`6963627`](../../commit/6963627805cdf873ecf50a70cb396d1abb45a589))
 
@@ -2517,6 +2542,21 @@ Add a tests/integration/ directory with stub tests that document the
 
 
 ### Build
+
+- Bump @types/node from 20.16.11 to 26.6.11 in /oracle ([`635e92b`](../../commit/635e92bd1ff834d5c588364ddd896cee83c9ab12))
+
+Bumps [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/node) from 20.16.11 to 26.6.11.
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/node)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@types/node"
+    dependency-version: 26.6.11
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
 
 - Bump eslint from 9.9.0 to 10.15.0 in /indexer ([`a3de221`](../../commit/a3de221928d8280f0f4fabce59bdef9072ca01a4))
 
