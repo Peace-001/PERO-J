@@ -21,7 +21,7 @@
   },
   "devDependencies": {
     "@types/node": "26.6.11",
-    "@types/pg": "8.11.10",
+    "@types/pg": "8.23.1",
     "nock": "15.0.7",
     "typescript": "5.6.3"
   }
