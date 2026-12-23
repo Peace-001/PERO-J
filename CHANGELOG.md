@@ -1110,6 +1110,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`f0df2e5`](../../commit/f0df2e57484a7099b2f969edb7afad5e702f3352))
+
 - Auto-update CHANGELOG.md [skip ci] ([`f99a2b6`](../../commit/f99a2b698f25598f3ffdfff68cc83766cb0f1620))
 
 - Auto-update CHANGELOG.md [skip ci] ([`ed7d5eb`](../../commit/ed7d5eb1acb88489d0caa551092eb4c7f8d31a6a))
@@ -2542,6 +2544,37 @@ Add a tests/integration/ directory with stub tests that document the
 
 
 ### Build
+
+- Bump @eslint/js from 9.9.0 to 10.0.1 in /indexer ([`acc4ca9`](../../commit/acc4ca9c5a787ece7ecb745e890bea3fcdbfc0f0))
+
+Bumps [@eslint/js](https://github.com/eslint/eslint/tree/HEAD/packages/js) from 9.9.0 to 10.0.1.
+  - [Release notes](https://github.com/eslint/eslint/releases)
+  - [Commits](https://github.com/eslint/eslint/commits/v10.0.1/packages/js)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@eslint/js"
+    dependency-version: 10.0.1
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump lru-cache from 11.5.3 to 11.5.4 in /indexer ([`91c6464`](../../commit/91c64648491baf2cae68522112e6d136c7fed0e1))
+
+Bumps [lru-cache](https://github.com/isaacs/node-lru-cache) from 11.5.3 to 11.5.4.
+  - [Release notes](https://github.com/isaacs/node-lru-cache/releases)
+  - [Changelog](https://github.com/isaacs/node-lru-cache/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/isaacs/node-lru-cache/compare/v11.5.3...v11.5.4)
+
+  ---
+  updated-dependencies:
+  - dependency-name: lru-cache
+    dependency-version: 11.5.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+  ...
+
 
 - Bump @types/node from 20.16.11 to 26.6.11 in /oracle ([`635e92b`](../../commit/635e92bd1ff834d5c588364ddd896cee83c9ab12))
 
