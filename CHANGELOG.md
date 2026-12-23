@@ -1110,6 +1110,10 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`34a0161`](../../commit/34a01615d55ba059faa8d50129dded2d81d78794))
+
+- Auto-update CHANGELOG.md [skip ci] ([`d6bf889`](../../commit/d6bf88923f4621c02a6a195496c6ed883ca5d329))
+
 - Auto-update CHANGELOG.md [skip ci] ([`f0df2e5`](../../commit/f0df2e57484a7099b2f969edb7afad5e702f3352))
 
 - Auto-update CHANGELOG.md [skip ci] ([`f99a2b6`](../../commit/f99a2b698f25598f3ffdfff68cc83766cb0f1620))
@@ -2544,6 +2548,37 @@ Add a tests/integration/ directory with stub tests that document the
 
 
 ### Build
+
+- Bump express-rate-limit from 7.4.0 to 8.7.5 in /indexer ([`8aec9ab`](../../commit/8aec9abab5b4ab2cb6f7e562c9bd98c57b6afb38))
+
+Bumps [express-rate-limit](https://github.com/express-rate-limit/express-rate-limit) from 7.4.0 to 8.7.5.
+  - [Release notes](https://github.com/express-rate-limit/express-rate-limit/releases)
+  - [Commits](https://github.com/express-rate-limit/express-rate-limit/compare/v7.4.0...v8.7.5)
+
+  ---
+  updated-dependencies:
+  - dependency-name: express-rate-limit
+    dependency-version: 8.7.5
+    dependency-type: direct:production
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump tsx from 4.19.2 to 4.23.15 in /oracle ([`ea220a6`](../../commit/ea220a610116b50fa36a075450b5b7c53d3c7d04))
+
+Bumps [tsx](https://github.com/privatenumber/tsx) from 4.19.2 to 4.23.15.
+  - [Release notes](https://github.com/privatenumber/tsx/releases)
+  - [Changelog](https://github.com/privatenumber/tsx/blob/master/release.config.cjs)
+  - [Commits](https://github.com/privatenumber/tsx/compare/v4.19.2...v4.23.15)
+
+  ---
+  updated-dependencies:
+  - dependency-name: tsx
+    dependency-version: 4.23.15
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+  ...
+
 
 - Bump @eslint/js from 9.9.0 to 10.0.1 in /indexer ([`acc4ca9`](../../commit/acc4ca9c5a787ece7ecb745e890bea3fcdbfc0f0))
 
