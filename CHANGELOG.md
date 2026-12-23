@@ -1110,6 +1110,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`5a4f352`](../../commit/5a4f3520bcb101435f6109324e2eebed341e5413))
+
 - Auto-update CHANGELOG.md [skip ci] ([`34a0161`](../../commit/34a01615d55ba059faa8d50129dded2d81d78794))
 
 - Auto-update CHANGELOG.md [skip ci] ([`d6bf889`](../../commit/d6bf88923f4621c02a6a195496c6ed883ca5d329))
@@ -2548,6 +2550,54 @@ Add a tests/integration/ directory with stub tests that document the
 
 
 ### Build
+
+- Bump express from 4.19.2 to 5.3.0 in /indexer ([`09fa3b5`](../../commit/09fa3b5640beedbc51b8b4add3600a699ee1f5e6))
+
+Bumps [express](https://github.com/expressjs/express) from 4.19.2 to 5.3.0.
+  - [Release notes](https://github.com/expressjs/express/releases)
+  - [Changelog](https://github.com/expressjs/express/blob/master/History.md)
+  - [Commits](https://github.com/expressjs/express/compare/4.19.2...v5.3.0)
+
+  ---
+  updated-dependencies:
+  - dependency-name: express
+    dependency-version: 5.3.0
+    dependency-type: direct:production
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump nock from 14.0.10 to 15.0.7 in /oracle ([`b480e4b`](../../commit/b480e4b84652a4f2170eb2294fbe4c12039fed8b))
+
+Bumps [nock](https://github.com/nock/nock) from 14.0.10 to 15.0.7.
+  - [Release notes](https://github.com/nock/nock/releases)
+  - [Changelog](https://github.com/nock/nock/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/nock/nock/compare/v14.0.10...v15.0.7)
+
+  ---
+  updated-dependencies:
+  - dependency-name: nock
+    dependency-version: 15.0.7
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump prettier from 3.3.3 to 3.10.3 in /indexer ([`d5edeaa`](../../commit/d5edeaa34e15e6b4065c5e1db299ff0de5ea9cc2))
+
+Bumps [prettier](https://github.com/prettier/prettier) from 3.3.3 to 3.10.3.
+  - [Release notes](https://github.com/prettier/prettier/releases)
+  - [Changelog](https://github.com/prettier/prettier/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/prettier/prettier/compare/3.3.3...3.10.3)
+
+  ---
+  updated-dependencies:
+  - dependency-name: prettier
+    dependency-version: 3.10.1
+    dependency-type: direct:development
+    update-type: version-update:semver-minor
+  ...
+
 
 - Bump express-rate-limit from 7.4.0 to 8.7.5 in /indexer ([`8aec9ab`](../../commit/8aec9abab5b4ab2cb6f7e562c9bd98c57b6afb38))
 
