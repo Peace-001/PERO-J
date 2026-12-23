@@ -1110,6 +1110,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`5dcbae8`](../../commit/5dcbae84f695ca0f81f4a178bb5e1164bc50c4fd))
+
 - Auto-update CHANGELOG.md [skip ci] ([`5a4f352`](../../commit/5a4f3520bcb101435f6109324e2eebed341e5413))
 
 - Auto-update CHANGELOG.md [skip ci] ([`34a0161`](../../commit/34a01615d55ba059faa8d50129dded2d81d78794))
@@ -2550,6 +2552,47 @@ Add a tests/integration/ directory with stub tests that document the
 
 
 ### Build
+
+- Bump @stellar/stellar-sdk from 12.3.0 to 17.5.0 in /oracle ([`6f9e136`](../../commit/6f9e13661e5003c3c189baa3a722ea18ebafb2c7))
+
+Bumps [@stellar/stellar-sdk](https://github.com/stellar/js-stellar-sdk) from 12.3.0 to 17.5.0.
+  - [Release notes](https://github.com/stellar/js-stellar-sdk/releases)
+  - [Changelog](https://github.com/stellar/js-stellar-sdk/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/stellar/js-stellar-sdk/compare/v12.3.0...v17.5.0)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@stellar/stellar-sdk"
+    dependency-version: 17.4.0
+    dependency-type: direct:production
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump pg and @types/pg in /oracle ([`c803328`](../../commit/c80332816b0d3cacc2556dae37ad5554cae1725a))
+
+Bumps [pg](https://github.com/brianc/node-postgres/tree/HEAD/packages/pg) and [@types/pg](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/pg). These dependencies needed to be updated together.
+
+  Updates `pg` from 8.12.0 to 8.23.1
+  - [Changelog](https://github.com/brianc/node-postgres/blob/master/CHANGELOG.md)
+  - [Commits](https://github.com/brianc/node-postgres/commits/pg@8.23.1/packages/pg)
+
+  Updates `@types/pg` from 8.11.10 to 8.23.1
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/pg)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@types/pg"
+    dependency-version: 8.23.1
+    dependency-type: direct:development
+    update-type: version-update:semver-minor
+  - dependency-name: pg
+    dependency-version: 8.23.1
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+  ...
+
 
 - Bump express from 4.19.2 to 5.3.0 in /indexer ([`09fa3b5`](../../commit/09fa3b5640beedbc51b8b4add3600a699ee1f5e6))
 
