@@ -21,7 +21,7 @@
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0",
     "dotenv": "16.4.5",
-    "express": "4.19.2",
+    "express": "5.3.0",
     "express-rate-limit": "8.7.5",
     "ioredis": "5.3.2",
     "pg": "8.23.1",
