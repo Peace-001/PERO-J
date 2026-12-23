@@ -1110,6 +1110,20 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`5dcbae8`](../../commit/5dcbae84f695ca0f81f4a178bb5e1164bc50c4fd))
+
+- Auto-update CHANGELOG.md [skip ci] ([`5a4f352`](../../commit/5a4f3520bcb101435f6109324e2eebed341e5413))
+
+- Auto-update CHANGELOG.md [skip ci] ([`34a0161`](../../commit/34a01615d55ba059faa8d50129dded2d81d78794))
+
+- Auto-update CHANGELOG.md [skip ci] ([`d6bf889`](../../commit/d6bf88923f4621c02a6a195496c6ed883ca5d329))
+
+- Auto-update CHANGELOG.md [skip ci] ([`f0df2e5`](../../commit/f0df2e57484a7099b2f969edb7afad5e702f3352))
+
+- Auto-update CHANGELOG.md [skip ci] ([`f99a2b6`](../../commit/f99a2b698f25598f3ffdfff68cc83766cb0f1620))
+
+- Auto-update CHANGELOG.md [skip ci] ([`ed7d5eb`](../../commit/ed7d5eb1acb88489d0caa551092eb4c7f8d31a6a))
+
 - Auto-update CHANGELOG.md [skip ci] ([`51c9ea9`](../../commit/51c9ea909d970ba93b679ed130f120fb3ce1e791))
 
 - Auto-update CHANGELOG.md [skip ci] ([`5da0500`](../../commit/5da0500e4fbefcdcdc1f5af438e48de33e977fe9))
@@ -1622,6 +1636,27 @@ Closes [#1195](../../issues/1195)
 
 
 ### Features
+
+- Finalize uncontested outcomes and return submitter bond ([`55716bc`](../../commit/55716bca7d25b772ce32893b4a952b0d66597c35))
+
+submit_outcome now records a Submission (submitter, outcome, bond,
+  challenge deadline) and moves the market to Submitted instead of
+  resolving it immediately. The new permissionless finalize_outcome
+  resolves the market once the challenge window has passed and returns
+  the submitter's bond, emitting oracle_finalized. challenge_outcome is
+  only accepted while the window is open.
+
+  Also fix existing bond accounting: the challenger's bond was recorded
+  as 0 so expire_council_dispute never refunded it, and the submitter's
+  bond had no refund path. Both are now refunded on expiry.
+
+  The market crate did not compile on main; fix the unclosed
+  current_odds, a stray duplicate submit_outcome signature, the truncated
+  test module, String::to_bytes (absent in soroban-sdk 21), and an
+  unfunded-bettor test.
+
+  Refs [#1135](../../issues/1135)
+
 
 - Add live market updates ([#1173](../../issues/1173)) ([`6963627`](../../commit/6963627805cdf873ecf50a70cb396d1abb45a589))
 
@@ -2517,6 +2552,172 @@ Add a tests/integration/ directory with stub tests that document the
 
 
 ### Build
+
+- Bump @stellar/stellar-sdk from 12.3.0 to 17.5.0 in /oracle ([`6f9e136`](../../commit/6f9e13661e5003c3c189baa3a722ea18ebafb2c7))
+
+Bumps [@stellar/stellar-sdk](https://github.com/stellar/js-stellar-sdk) from 12.3.0 to 17.5.0.
+  - [Release notes](https://github.com/stellar/js-stellar-sdk/releases)
+  - [Changelog](https://github.com/stellar/js-stellar-sdk/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/stellar/js-stellar-sdk/compare/v12.3.0...v17.5.0)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@stellar/stellar-sdk"
+    dependency-version: 17.4.0
+    dependency-type: direct:production
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump pg and @types/pg in /oracle ([`c803328`](../../commit/c80332816b0d3cacc2556dae37ad5554cae1725a))
+
+Bumps [pg](https://github.com/brianc/node-postgres/tree/HEAD/packages/pg) and [@types/pg](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/pg). These dependencies needed to be updated together.
+
+  Updates `pg` from 8.12.0 to 8.23.1
+  - [Changelog](https://github.com/brianc/node-postgres/blob/master/CHANGELOG.md)
+  - [Commits](https://github.com/brianc/node-postgres/commits/pg@8.23.1/packages/pg)
+
+  Updates `@types/pg` from 8.11.10 to 8.23.1
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/pg)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@types/pg"
+    dependency-version: 8.23.1
+    dependency-type: direct:development
+    update-type: version-update:semver-minor
+  - dependency-name: pg
+    dependency-version: 8.23.1
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+  ...
+
+
+- Bump express from 4.19.2 to 5.3.0 in /indexer ([`09fa3b5`](../../commit/09fa3b5640beedbc51b8b4add3600a699ee1f5e6))
+
+Bumps [express](https://github.com/expressjs/express) from 4.19.2 to 5.3.0.
+  - [Release notes](https://github.com/expressjs/express/releases)
+  - [Changelog](https://github.com/expressjs/express/blob/master/History.md)
+  - [Commits](https://github.com/expressjs/express/compare/4.19.2...v5.3.0)
+
+  ---
+  updated-dependencies:
+  - dependency-name: express
+    dependency-version: 5.3.0
+    dependency-type: direct:production
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump nock from 14.0.10 to 15.0.7 in /oracle ([`b480e4b`](../../commit/b480e4b84652a4f2170eb2294fbe4c12039fed8b))
+
+Bumps [nock](https://github.com/nock/nock) from 14.0.10 to 15.0.7.
+  - [Release notes](https://github.com/nock/nock/releases)
+  - [Changelog](https://github.com/nock/nock/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/nock/nock/compare/v14.0.10...v15.0.7)
+
+  ---
+  updated-dependencies:
+  - dependency-name: nock
+    dependency-version: 15.0.7
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump prettier from 3.3.3 to 3.10.3 in /indexer ([`d5edeaa`](../../commit/d5edeaa34e15e6b4065c5e1db299ff0de5ea9cc2))
+
+Bumps [prettier](https://github.com/prettier/prettier) from 3.3.3 to 3.10.3.
+  - [Release notes](https://github.com/prettier/prettier/releases)
+  - [Changelog](https://github.com/prettier/prettier/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/prettier/prettier/compare/3.3.3...3.10.3)
+
+  ---
+  updated-dependencies:
+  - dependency-name: prettier
+    dependency-version: 3.10.1
+    dependency-type: direct:development
+    update-type: version-update:semver-minor
+  ...
+
+
+- Bump express-rate-limit from 7.4.0 to 8.7.5 in /indexer ([`8aec9ab`](../../commit/8aec9abab5b4ab2cb6f7e562c9bd98c57b6afb38))
+
+Bumps [express-rate-limit](https://github.com/express-rate-limit/express-rate-limit) from 7.4.0 to 8.7.5.
+  - [Release notes](https://github.com/express-rate-limit/express-rate-limit/releases)
+  - [Commits](https://github.com/express-rate-limit/express-rate-limit/compare/v7.4.0...v8.7.5)
+
+  ---
+  updated-dependencies:
+  - dependency-name: express-rate-limit
+    dependency-version: 8.7.5
+    dependency-type: direct:production
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump tsx from 4.19.2 to 4.23.15 in /oracle ([`ea220a6`](../../commit/ea220a610116b50fa36a075450b5b7c53d3c7d04))
+
+Bumps [tsx](https://github.com/privatenumber/tsx) from 4.19.2 to 4.23.15.
+  - [Release notes](https://github.com/privatenumber/tsx/releases)
+  - [Changelog](https://github.com/privatenumber/tsx/blob/master/release.config.cjs)
+  - [Commits](https://github.com/privatenumber/tsx/compare/v4.19.2...v4.23.15)
+
+  ---
+  updated-dependencies:
+  - dependency-name: tsx
+    dependency-version: 4.23.15
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+  ...
+
+
+- Bump @eslint/js from 9.9.0 to 10.0.1 in /indexer ([`acc4ca9`](../../commit/acc4ca9c5a787ece7ecb745e890bea3fcdbfc0f0))
+
+Bumps [@eslint/js](https://github.com/eslint/eslint/tree/HEAD/packages/js) from 9.9.0 to 10.0.1.
+  - [Release notes](https://github.com/eslint/eslint/releases)
+  - [Commits](https://github.com/eslint/eslint/commits/v10.0.1/packages/js)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@eslint/js"
+    dependency-version: 10.0.1
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump lru-cache from 11.5.3 to 11.5.4 in /indexer ([`91c6464`](../../commit/91c64648491baf2cae68522112e6d136c7fed0e1))
+
+Bumps [lru-cache](https://github.com/isaacs/node-lru-cache) from 11.5.3 to 11.5.4.
+  - [Release notes](https://github.com/isaacs/node-lru-cache/releases)
+  - [Changelog](https://github.com/isaacs/node-lru-cache/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/isaacs/node-lru-cache/compare/v11.5.3...v11.5.4)
+
+  ---
+  updated-dependencies:
+  - dependency-name: lru-cache
+    dependency-version: 11.5.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+  ...
+
+
+- Bump @types/node from 20.16.11 to 26.6.11 in /oracle ([`635e92b`](../../commit/635e92bd1ff834d5c588364ddd896cee83c9ab12))
+
+Bumps [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/node) from 20.16.11 to 26.6.11.
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/node)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@types/node"
+    dependency-version: 26.6.11
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
 
 - Bump eslint from 9.9.0 to 10.15.0 in /indexer ([`a3de221`](../../commit/a3de221928d8280f0f4fabce59bdef9072ca01a4))
 
