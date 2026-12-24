@@ -1,0 +1,51 @@
+name: Contract or oracle adapter proposal
+description: Propose a contract change or a new oracle data adapter.
+title: "[Proposal]: "
+labels:
+  - enhancement
+body:
+  - type: dropdown
+    id: proposal_type
+    attributes:
+      label: Proposal type
+      options:
+        - Smart contract change
+        - New oracle adapter
+        - Contract and oracle adapter
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What need does this proposal address, and who benefits?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: Describe the behavior, data source, and any relevant API or contract changes.
+    validations:
+      required: true
+  - type: textarea
+    id: reliability
+    attributes:
+      label: Data quality and reliability
+      description: Explain how correctness, freshness, failure handling, and rate limits should be handled.
+    validations:
+      required: true
+  - type: textarea
+    id: testing
+    attributes:
+      label: Testing plan
+      description: Describe deterministic tests, fixtures, and important edge cases.
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context
+      description: Link relevant documentation or examples. Do not include credentials or secrets.
+    validations:
+      required: false

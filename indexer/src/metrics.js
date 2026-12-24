@@ -1,25 +1,29 @@
-/** Minimal Prometheus counter registry (text exposition format). */
-const counters = new Map();
+'use strict';
 
-export function incCounter(name, help, labels = {}) {
-  const c = counters.get(name) ?? { help, values: new Map() };
-  const key = Object.entries(labels)
-    .map(([k, v]) => `${k}="${String(v).replace(/(["\\])/g, '\\$1')}"`)
-    .join(',');
-  c.values.set(key, (c.values.get(key) ?? 0) + 1);
-  counters.set(name, c);
+// Simple in-process counters for cache hit/miss metrics.
+// Exposed at GET /metrics as Prometheus text format.
+
+const counters = {};
+
+export function incrementCounter(name, labels = {}) {
+  const key = JSON.stringify({ name, labels });
+  counters[key] = (counters[key] || 0) + 1;
 }
 
-export function renderMetrics() {
-  let out = '';
-  for (const [name, { help, values }] of counters) {
-    out += `# HELP ${name} ${help}\n# TYPE ${name} counter\n`;
-    for (const [labels, v] of values)
-      out += `${name}${labels ? `{${labels}}` : ''} ${v}\n`;
+export function getCounters() {
+  return { ...counters };
+}
+
+export function resetCounters() {
+  for (const k of Object.keys(counters)) delete counters[k];
+}
+
+export function formatPrometheus() {
+  const lines = [];
+  for (const [key, val] of Object.entries(counters)) {
+    const { name, labels } = JSON.parse(key);
+    const labelStr = Object.entries(labels).map(([k, v]) => `${k}="${v}"`).join(',');
+    lines.push(`${name}{${labelStr}} ${val}`);
   }
-  return out;
-}
-
-export function resetMetrics() {
-  counters.clear();
+  return lines.join('\n');
 }

@@ -1,0 +1,23 @@
+# SEP-1 Stellar Info File
+# https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0001.md
+
+VERSION = "1.0.0"
+
+NETWORK_PASSPHRASE = "Public Global Stellar Network ; September 2015"
+
+# Project name (SEP-1 ORG_NAME)
+ORG_NAME = "PERO-J"
+ORG_URL = "https://github.com/john2ydep2-gt/PERO-J"
+ORG_DESCRIPTION = "Human-readable PERO-J contract events on Stellar."
+
+[DOCUMENTATION]
+ORG_GITHUB = "john2ydep2-gt"
+
+# Deployed PERO-J explorer contract on Stellar mainnet.
+# Set EXPLORER_CONTRACT_ID in .env to the value printed by `make deploy`.
+[[CURRENCIES]]
+code = "PEROJ"
+issuer = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF5"
+contract = "CCWAMYJME4H5CKG7OLXGC2T4M6FL52XCZ3OQOAV6LL3GLA4RO4WH3ASP"
+name = "PERO-J"
+desc = "PERO-J contract event decoder and ABI metadata registry."

@@ -13,6 +13,8 @@ import {
   Contract,
   scValToNative,
 } from "@stellar/stellar-sdk";
+import { LRUCache } from "lru-cache";
+import { incrementCounter } from "./metrics.js";
 
 const RPC_URL = process.env.SOROBAN_RPC_URL || "https://soroban-testnet.stellar.org";
 const NETWORK_PASSPHRASE = process.env.NETWORK_PASSPHRASE || Networks.TESTNET;
@@ -31,8 +33,13 @@ if (USING_DUMMY_SOURCE) {
 const rpc = new SorobanRpc.Server(RPC_URL, { allowHttp: true });
 const METADATA_CACHE_TTL_MS = 60 * 60 * 1000;
 
-const contractCache = new Map();
-const metadataCache = new Map();
+export const MAX_SEP41_ENTRIES = 5000;
+
+// LRU-backed caches: evict least-recently-used entries once max is reached.
+// TTL logic is managed via the { value, expiresAt } envelope so that positive
+// and negative cache entries can have different lifetimes.
+const contractCache = new LRUCache({ max: MAX_SEP41_ENTRIES });
+const metadataCache = new LRUCache({ max: MAX_SEP41_ENTRIES });
 
 function getContract(contractId) {
   if (!contractCache.has(contractId)) {
@@ -114,8 +121,11 @@ async function simulateCall(contractId, method, sequence = "0") {
 export async function fetchTokenMetadata(contractId) {
   const cached = metadataCache.get(contractId);
   if (cached && cached.expiresAt > Date.now()) {
+    incrementCounter('cache_hits_total', { cache: 'sep41' });
     return cached.value;
   }
+
+  incrementCounter('cache_misses_total', { cache: 'sep41' });
 
   // Helper: run one call, catch SourceAccountNotFoundError, retry with seq "1".
   // Returns the native value or null on retry success; re-throws anything else.

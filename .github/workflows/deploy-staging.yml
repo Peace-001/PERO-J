@@ -1,7 +1,7 @@
 name: Deploy to staging (testnet)
 
 # Automated continuous deployment to the staging environment on every merge
-# to main (issue #1014). The pipeline:
+# to main (issues #1014 and #1190). The pipeline:
 #   1. Builds the indexer + frontend (production) Docker images and pushes
 #      them to the GitHub Container Registry (ghcr.io).
 #   2. Deploys the updated images to the `pero-j-staging` Kubernetes namespace
@@ -25,6 +25,13 @@ name: Deploy to staging (testnet)
 #                            ExplorerContract to testnet on each run (see the
 #                            `deploy-contract-testnet` job below).
 #
+# Backup / PITR verification (issue #1194):
+#   After a successful staging deploy, the `backup-restore-test` job runs
+#   scripts/backup-restore-test.sh against the staging database to verify that
+#   a base backup can be restored and that point-in-time recovery (PITR) via
+#   WAL replay works. The job fails the workflow if the restore test fails.
+#   It is skipped automatically when STAGING_DATABASE_URL is not configured.
+#
 # Target: staging reflects the latest main branch within ~10 minutes of merge.
 
 on:
@@ -47,6 +54,7 @@ env:
   # docker/metadata-action to lower-case the image ref.
   INDEXER_IMAGE: ghcr.io/${{ github.repository_owner }}/pero-j-indexer
   FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/pero-j-frontend
+  ORACLE_IMAGE: ghcr.io/${{ github.repository_owner }}/pero-j-oracle
   STAGING_NAMESPACE: pero-j-staging
 
 jobs:
@@ -84,9 +92,23 @@ jobs:
           context: ./indexer
           file: ./indexer/Dockerfile
           push: true
+          sbom: true
+          provenance: true
           tags: |
             ${{ env.INDEXER_IMAGE }}:${{ steps.meta.outputs.sha }}
             ${{ env.INDEXER_IMAGE }}:staging
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build & push oracle image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./oracle
+          file: ./oracle/Dockerfile
+          push: true
+          tags: |
+            ${{ env.ORACLE_IMAGE }}:${{ steps.meta.outputs.sha }}
+            ${{ env.ORACLE_IMAGE }}:staging
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -96,6 +118,8 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile.prod
           push: true
+          sbom: true
+          provenance: true
           tags: |
             ${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.sha }}
             ${{ env.FRONTEND_IMAGE }}:staging
@@ -107,6 +131,7 @@ jobs:
           echo "### Built images" >> "$GITHUB_STEP_SUMMARY"
           echo "- \`${{ env.INDEXER_IMAGE }}:${{ steps.meta.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- \`${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`${{ env.ORACLE_IMAGE }}:${{ steps.meta.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
 
   # ─────────────────────────────────────────────────────────────────────────
   # 2. Deploy updated containers to the staging cluster and run smoke tests.
@@ -116,6 +141,7 @@ jobs:
   deploy-staging:
     name: Deploy to staging & smoke test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: build-and-push
     env:
       IMAGE_TAG: ${{ needs.build-and-push.outputs.image-tag }}
@@ -145,13 +171,12 @@ jobs:
           printf '%s' "$KUBECONFIG_STAGING" | base64 -d > "$HOME/.kube/config"
           chmod 600 "$HOME/.kube/config"
           kubectl version --client >/dev/null
-          kubectl cluster-info || true
+          kubectl cluster-info
 
       - name: Apply staging namespace + ConfigMap
         if: steps.gate.outputs.enabled == 'true'
         run: |
-          kubectl apply -f k8s/staging/namespace.yaml
-          kubectl apply -f k8s/staging/configmap.yaml
+          kubectl apply -k k8s/overlays/staging
 
       - name: Apply staging Secret from repository secrets
         if: steps.gate.outputs.enabled == 'true'
@@ -166,14 +191,17 @@ jobs:
             --from-literal=SOROBAN_EXPLORER_ADMIN_SECRET="${STAGING_EXPLORER_ADMIN_SECRET:-}" \
             --dry-run=client -o yaml | kubectl apply -f -
 
+      - name: Run database migrations before rollout
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          kubectl delete job pero-migrate -n "${STAGING_NAMESPACE}" --ignore-not-found
+          sed "s#ghcr.io/john2ydep2-gt/pero-j-indexer:staging#${INDEXER_IMAGE}:${IMAGE_TAG}#" k8s/migrate-job.yaml | kubectl apply -n "${STAGING_NAMESPACE}" -f -
+          kubectl wait --for=condition=complete job/pero-migrate -n "${STAGING_NAMESPACE}" --timeout=5m
+
       - name: Apply Deployments, Services and HPA
         if: steps.gate.outputs.enabled == 'true'
         run: |
-          kubectl apply \
-            -f k8s/indexer-deployment.yaml \
-            -f k8s/frontend-deployment.yaml \
-            -f k8s/hpa.yaml \
-            -n "${STAGING_NAMESPACE}"
+          kubectl apply -k k8s/overlays/staging
 
       - name: Roll out new images
         if: steps.gate.outputs.enabled == 'true'
@@ -186,8 +214,18 @@ jobs:
       - name: Wait for rollouts to complete
         if: steps.gate.outputs.enabled == 'true'
         run: |
-          kubectl rollout status deployment/pero-indexer -n "${STAGING_NAMESPACE}" --timeout=5m
-          kubectl rollout status deployment/frontend -n "${STAGING_NAMESPACE}" --timeout=5m
+          kubectl rollout status deployment/pero-indexer -n "${STAGING_NAMESPACE}" --timeout=5m &
+          INDEXER_ROLLOUT_PID=$!
+          kubectl rollout status deployment/frontend -n "${STAGING_NAMESPACE}" --timeout=5m &
+          FRONTEND_ROLLOUT_PID=$!
+
+          INDEXER_STATUS=0
+          FRONTEND_STATUS=0
+          wait "$INDEXER_ROLLOUT_PID" || INDEXER_STATUS=$?
+          wait "$FRONTEND_ROLLOUT_PID" || FRONTEND_STATUS=$?
+          if [ "$INDEXER_STATUS" -ne 0 ] || [ "$FRONTEND_STATUS" -ne 0 ]; then
+            exit 1
+          fi
 
       - name: Run testnet smoke tests
         if: steps.gate.outputs.enabled == 'true'
@@ -213,7 +251,58 @@ jobs:
           echo "- smoke tests: passed" >> "$GITHUB_STEP_SUMMARY"
 
   # ─────────────────────────────────────────────────────────────────────────
-  # 3. (Optional) Deploy/refresh the ExplorerContract to Stellar testnet.
+  # 3. Verify database backup restoration + PITR on staging (issue #1194).
+  # Runs after a successful staging deploy and exercises
+  # scripts/backup-restore-test.sh against STAGING_DATABASE_URL. The script
+  # creates a base backup, restores it into a scratch database, and replays
+  # WAL to a target point in time to prove PITR works. Any failure fails the
+  # workflow so a broken backup pipeline is caught before it matters.
+  # ─────────────────────────────────────────────────────────────────────────
+  backup-restore-test:
+    name: Verify backup restore & PITR (staging)
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    env:
+      STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Check staging database is configured
+        id: gate
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          if [ -z "$STAGING_DATABASE_URL" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::STAGING_DATABASE_URL is not configured — skipping backup restore test."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install PostgreSQL client tools
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-client
+
+      - name: Run backup restore & PITR test
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: |
+          chmod +x scripts/backup-restore-test.sh
+          ./scripts/backup-restore-test.sh
+
+      - name: Backup restore summary
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          echo "### Backup restore & PITR verification" >> "$GITHUB_STEP_SUMMARY"
+          echo "- target: staging database" >> "$GITHUB_STEP_SUMMARY"
+          echo "- result: passed" >> "$GITHUB_STEP_SUMMARY"
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # 4. (Optional) Deploy/refresh the ExplorerContract to Stellar testnet.
   # Off by default — enable with repository variable DEPLOY_STAGING_CONTRACT=true
   # and the STELLAR_SECRET_KEY secret. Most staging setups reuse a stable
   # testnet contract id configured in the staging ConfigMap; this job is for
@@ -222,7 +311,7 @@ jobs:
   deploy-contract-testnet:
     name: Deploy contract to testnet (optional)
     runs-on: ubuntu-latest
-    needs: deploy-staging
+    needs: [deploy-staging, backup-restore-test]
     if: ${{ vars.DEPLOY_STAGING_CONTRACT == 'true' }}
     env:
       STELLAR_SECRET_KEY: ${{ secrets.STELLAR_SECRET_KEY }}

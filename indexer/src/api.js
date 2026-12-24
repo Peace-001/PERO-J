@@ -1,14 +1,98 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
+import { createHash } from "node:crypto";
 import { StrKey } from "@stellar/stellar-sdk";
 import { db } from "./db.js";
 import { fetchTokenMetadata } from "./sep41Metadata.js";
+import { registerMarketStream } from "./marketStream.js";
 import { formatOracleDisputes, oracleDisputes } from "./oracleDisputes.js";
+import { emitMarketUpdate } from "./events.js";
+
 import { health } from "./index.js";
+
 import { eventEmitter } from "./events.js";
+import { getRedis } from "./redis.js";
 import { MAX_TITLE_LEN, MAX_DESCRIPTION_LEN } from "./sanitize.js";
+import { parseSortParams } from "./query-validation.js";
+import { marketCacheManager } from "./cache-manager.js";
+import { BET_PLACED_CHANNEL } from "./cache-manager.js";
+import { closeRedisSubscriber, publish } from "./redis.js";
+import { FunctionsCache } from "./functionsCache.js";
+import { bondEscrowWorker } from "./bond-escrow-worker.js";
+import { clearGauge, renderMetrics, setGauge } from "./metrics.js";
+import { securityHeaders } from "./middleware/securityHeaders.js";
+import { createCorsMiddleware } from "./middleware/cors.js";
+import { registerOracleRoutes } from "./oracle.js";
+import {
+  verifyAndConsumeOracleAttestation,
+  OracleVerificationError,
+} from "./oracle.js";
+import { routeRateLimit } from "./routeRateLimit.js";
+import { requestIdMiddleware } from "./requestContext.js";
+import { httpMetricsMiddleware } from "./middleware/httpMetrics.js";
+import { registerOpenApi } from "./openapi.js";
+
+import { renderReferralCard, renderReferralMeta, sanitizeReferralField } from "./referralCard.js";
+
+
 
 const PORT = process.env.PORT || 3001;
+
+// ---------------------------------------------------------------------------
+// ETag helpers (issue #1143)
+// ---------------------------------------------------------------------------
+
+/**
+ * Compute a weak ETag for a market object based on its last-modified
+ * timestamp and bet count.  Weak ETags (`W/"…"`) signal that two
+ * representations are semantically equivalent even if not byte-for-byte
+ * identical, which is the right choice for JSON API payloads where field
+ * order or whitespace may vary between serialisations.
+ *
+ * The tag is derived from:
+ *   SHA-256( updated_at || ":" || bet_count )[0..15]
+ *
+ * Both fields come from the database row, so the tag changes automatically
+ * whenever a new bet is recorded or the market is otherwise updated.
+ *
+ * @param {object} market - A market row as returned by db.getMarket().
+ * @param {string|Date|null} [market.updated_at]
+ * @param {number|string|null} [market.bet_count]
+ * @returns {string|null} Weak ETag value, e.g. `W/"a3f8c1d204e76b90"`.
+ */
+export function computeWeakETag(market) {
+  if (!market || typeof market !== "object") return null;
+  const updatedAt = market.updated_at ? String(market.updated_at) : "0";
+  const betCount = market.bet_count != null ? String(market.bet_count) : "0";
+  const hash = createHash("sha256")
+    .update(`${updatedAt}:${betCount}`)
+    .digest("hex")
+    .slice(0, 16);
+  return `W/"${hash}"`;
+}
+
+/**
+ * Compute a weak ETag for a collection of markets (list endpoint).
+ * Uses the most-recently-updated market's timestamp combined with the
+ * total count of items so the tag changes on any addition or modification.
+ *
+ * @param {object[]} markets
+ * @returns {string|null}
+ */
+export function computeListETag(markets) {
+  if (!Array.isArray(markets) || markets.length === 0) return null;
+  // Pick the latest updated_at across all items.
+  const latestUpdatedAt = markets.reduce((latest, m) => {
+    const t = m.updated_at ? new Date(m.updated_at).getTime() : 0;
+    return t > latest ? t : latest;
+  }, 0);
+  const count = markets.length;
+  const hash = createHash("sha256")
+    .update(`${latestUpdatedAt}:${count}`)
+    .digest("hex")
+    .slice(0, 16);
+  return `W/"${hash}"`;
+}
 
 const asyncHandler = (fn) => (req, res, next) => {
   Promise.resolve(fn(req, res, next)).catch(next);
@@ -141,18 +225,71 @@ function normalizeSubmissionId(value) {
   return value.replace(/^0+(?=\d)/, "");
 }
 
+async function refreshOperationalGauges() {
+  clearGauge("pero_market_open_past_expiry_hours");
+  clearGauge("pero_dispute_escalated_hours");
+  clearGauge("pero_dispute_council_votes");
+  try {
+    const { rows } = await db.query(
+      `SELECT id, EXTRACT(EPOCH FROM (NOW() - ends_at)) / 3600 AS elapsed_hours
+       FROM markets WHERE status = 'open' AND ends_at IS NOT NULL AND ends_at < NOW()`,
+    );
+    for (const row of rows) {
+      setGauge("pero_market_open_past_expiry_hours", "Hours an open market is past expiry", {
+        market_id: String(row.id),
+      }, Number(row.elapsed_hours));
+    }
+  } catch (err) {
+    console.warn("[metrics] market alert gauges unavailable:", err.message);
+  }
+  try {
+    const { rows } = await db.query(
+      `SELECT d.id::text AS dispute_id,
+              EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 3600 AS elapsed_hours,
+              COUNT(v.id)::int AS votes_cast
+       FROM oracle_disputes d LEFT JOIN council_votes v ON v.market_id = d.market_id
+       GROUP BY d.id, d.created_at`,
+    );
+    for (const row of rows) {
+      setGauge("pero_dispute_escalated_hours", "Hours since dispute escalation", {
+        dispute_id: row.dispute_id,
+      }, Number(row.elapsed_hours));
+      setGauge("pero_dispute_council_votes", "Council votes recorded for a dispute", {
+        dispute_id: row.dispute_id,
+      }, Number(row.votes_cast));
+    }
+  } catch (err) {
+    console.warn("[metrics] council alert gauges unavailable:", err.message);
+  }
+}
+
 export function createApp() {
   marketCacheManager.start();
   const app = express();
-  let distinctFunctionsCache = null;
+  const functionsCache = new FunctionsCache();
+  functionsCache.start();
+
+  // Release Redis subscriptions when the HTTP server closes.
+  const listen = app.listen.bind(app);
+  app.listen = (...args) =>
+    listen(...args).on("close", () => {
+      functionsCache.stop();
+      marketCacheManager.stop();
+      closeRedisSubscriber();
+    });
+
+  app.use(requestIdMiddleware); // X-Request-ID + AsyncLocalStorage (#1151)
+  app.use(httpMetricsMiddleware); // request metrics + optional /metrics auth (#1152)
   app.use(securityHeaders);
   app.use(createCorsMiddleware());
   app.use(express.json());
 
-  app.get("/metrics", (_req, res) => {
+  app.get("/metrics", async (_req, res) => {
+    await refreshOperationalGauges();
     res.type("text/plain; version=0.0.4").send(renderMetrics());
   });
 
+  registerOpenApi(app); // GET /api/v1/openapi.json + /api/v1/docs (#1150)
   registerOracleRoutes(app, requireAdminKey, asyncHandler);
 
   // GET /health — liveness + readiness probe for container orchestrators and uptime monitors
@@ -212,6 +349,8 @@ export function createApp() {
     })
   );
 
+  app.use("/api", routeRateLimit); // per-route buckets (#1149)
+
   // Rate limiter applies to /api/* routes to protect endpoints against DoS while exempting /health and /ready probes
   app.use(
     "/api",
@@ -220,6 +359,7 @@ export function createApp() {
       max: 100,
       standardHeaders: true,
       legacyHeaders: false,
+      skip: (req) => req.perRouteRateLimited === true,
     })
   );
 
@@ -239,20 +379,7 @@ export function createApp() {
   v1Router.get(
     "/functions",
     asyncHandler(async (req, res) => {
-      const now = Date.now();
-      const cacheIsFresh =
-        distinctFunctionsCache !== null && distinctFunctionsCache.expiresAt > now;
-
-      if (cacheIsFresh) {
-        res.setHeader("Cache-Control", "public, max-age=60");
-        return res.json(distinctFunctionsCache.value);
-      }
-
-      const result = await db.getDistinctFunctions();
-      distinctFunctionsCache = {
-        value: result,
-        expiresAt: now + 60_000,
-      };
+      const result = await functionsCache.get(() => db.getDistinctFunctions());
       res.setHeader("Cache-Control", "public, max-age=60");
       return res.json(result);
     })
@@ -269,6 +396,53 @@ export function createApp() {
       const rows = await oracleDisputes.fetchActive();
       res.setHeader("Cache-Control", "no-store");
       return res.json({ disputes: formatOracleDisputes(rows) });
+    })
+  );
+
+  // GET /api/v1/oracle/submissions?status= and /:marketId — Redis-cached 10s (issue #1139)
+  const SUBMISSION_STATUSES = ["pending", "challenged", "finalized"];
+  const cachedJson = async (key, load) => {
+    const redis = getRedis();
+    try {
+      const hit = await redis?.get(key);
+      if (hit) return JSON.parse(hit);
+    } catch {
+      /* cache miss on Redis failure */
+    }
+    const value = await load();
+    redis?.set(key, JSON.stringify(value), "EX", 10).catch(() => {});
+    return value;
+  };
+
+  app.get(
+    "/api/v1/oracle/submissions",
+    asyncHandler(async (req, res) => {
+      const status = req.query.status || null;
+      if (status && !SUBMISSION_STATUSES.includes(status)) {
+        return res
+          .status(400)
+          .json({ error: `status must be one of: ${SUBMISSION_STATUSES.join(", ")}` });
+      }
+      const submissions = await cachedJson(`oracle:submissions:${status ?? "all"}`, () =>
+        db.getOracleSubmissions({ status })
+      );
+      res.setHeader("Cache-Control", "public, max-age=10");
+      return res.json({ submissions });
+    })
+  );
+
+  app.get(
+    "/api/v1/oracle/submissions/:marketId",
+    asyncHandler(async (req, res) => {
+      const { marketId } = req.params;
+      const submission = await cachedJson(`oracle:submission:${marketId}`, () =>
+        db.getLatestOracleSubmission(marketId)
+      );
+      if (!submission) {
+        return res.status(404).json({ error: "Oracle submission not found" });
+      }
+      res.setHeader("Cache-Control", "public, max-age=10");
+      return res.json(submission);
     })
   );
 
@@ -354,18 +528,39 @@ export function createApp() {
   );
 
   // GET /api/v1/markets?limit=&cursor=&page= — prediction markets cursor pagination (issue #966)
+  // Sets ETag + Cache-Control for HTTP caching (issue #1143)
   v1Router.get(
     "/markets",
     asyncHandler(async (req, res) => {
+      const sortParams = parseSortParams(req.query);
+      if (!sortParams.ok) {
+        return res.status(400).json({ error: sortParams.error });
+      }
       const limit = Number(req.query.limit) || 20;
       const cursor = req.query.cursor || null;
       const page = Number(req.query.page) || 1;
       const result = await db.getMarkets({ limit, cursor, page });
+
+      // Compute a list-level ETag from the returned market rows.
+      const items = result.markets ?? result.items ?? [];
+      const etag = computeListETag(items);
+
+      res.setHeader("Cache-Control", "public, max-age=5, stale-while-revalidate=15");
+
+      if (etag) {
+        res.setHeader("ETag", etag);
+        const ifNoneMatch = req.headers["if-none-match"];
+        if (ifNoneMatch && ifNoneMatch === etag) {
+          return res.status(304).end();
+        }
+      }
+
       res.json(result);
     })
   );
 
   // GET /api/v1/markets/:id — market details with Redis caching (issue #968)
+  // Adds ETag + If-None-Match + Cache-Control for HTTP caching (issue #1143)
   v1Router.get(
     "/markets/:id",
     asyncHandler(async (req, res) => {
@@ -375,6 +570,18 @@ export function createApp() {
       if (!market) {
         return res.status(404).json({ error: "Market not found" });
       }
+
+      const etag = computeWeakETag(market);
+      res.setHeader("Cache-Control", "public, max-age=5, stale-while-revalidate=15");
+
+      if (etag) {
+        res.setHeader("ETag", etag);
+        const ifNoneMatch = req.headers["if-none-match"];
+        if (ifNoneMatch && ifNoneMatch === etag) {
+          return res.status(304).end();
+        }
+      }
+
       res.json(market);
     })
   );
@@ -507,6 +714,67 @@ export function createApp() {
     })
   );
 
+
+  // Live market SSE streams (issue #1147)
+  registerMarketStream(v1Router);
+
+  // GET /api/v1/markets/:id/stream — Server-Sent Events endpoint for live odds/pool/bet updates (issue #1173)
+  v1Router.get("/markets/:id/stream", (req, res) => {
+    const marketId = String(req.params.id).trim();
+
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
+
+    const matchesMarket = (payload) => {
+      if (!payload || typeof payload !== "object") {
+        return false;
+      }
+      const candidate =
+        payload.market_id ?? payload.marketId ?? payload.contractId ?? payload.contract_id;
+      return candidate === undefined || candidate === null || String(candidate) === marketId;
+    };
+
+    const writeFrame = (eventName, payload) => {
+      res.write(`event: ${eventName}\n`);
+      res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    };
+
+    writeFrame("connected", { type: "connected", market_id: marketId, timestamp: Date.now() });
+
+    const onMarketUpdate = (update) => {
+      if (!matchesMarket(update)) {
+        return;
+      }
+      writeFrame("market_update", update);
+    };
+
+    const onBetPlaced = (payload) => {
+      if (!matchesMarket(payload)) {
+        return;
+      }
+      writeFrame("bet_placed", payload);
+    };
+
+    const heartbeatTimer = setInterval(() => {
+      res.write(": keepalive\n\n");
+    }, 15000);
+
+    eventEmitter.on("market_update", onMarketUpdate);
+    eventEmitter.on("bet_placed", onBetPlaced);
+    eventEmitter.on(BET_PLACED_CHANNEL, onBetPlaced);
+
+    res.on("close", () => {
+      clearInterval(heartbeatTimer);
+      eventEmitter.off("market_update", onMarketUpdate);
+      eventEmitter.off("bet_placed", onBetPlaced);
+      eventEmitter.off(BET_PLACED_CHANNEL, onBetPlaced);
+    });
+  });
+
+
   // GET /api/v1/events/stream — Server-Sent Events endpoint for live event feed
   v1Router.get("/events/stream", (req, res) => {
     res.setHeader("Content-Type", "text/event-stream");
@@ -537,15 +805,40 @@ export function createApp() {
     res.flushHeaders?.();
 
     const targetContract = req.query.contract ? String(req.query.contract).trim() : null;
+    const targetMarket = req.query.market_id ? String(req.query.market_id).trim() : null;
+
+    const matchesFilter = (payload) => {
+      if (!payload || typeof payload !== "object") {
+        return false;
+      }
+      if (targetContract && payload.contractId && payload.contractId !== targetContract) {
+        return false;
+      }
+      if (targetMarket) {
+        const candidate =
+          payload.market_id ?? payload.marketId ?? payload.contractId ?? payload.contract_id;
+        if (candidate !== undefined && candidate !== null && String(candidate) !== targetMarket) {
+          return false;
+        }
+      }
+      return true;
+    };
 
     // Send initial connection ack
     res.write(`data: ${JSON.stringify({ type: "connected", timestamp: Date.now() })}\n\n`);
 
     const onMarketUpdate = (update) => {
-      if (targetContract && update.contractId && update.contractId !== targetContract) {
+      if (!matchesFilter(update)) {
         return;
       }
       res.write(`data: ${JSON.stringify(update)}\n\n`);
+    };
+
+    const onBetPlaced = (payload) => {
+      if (!matchesFilter(payload)) {
+        return;
+      }
+      res.write(`event: bet_placed\ndata: ${JSON.stringify(payload)}\n\n`);
     };
 
     // Heartbeat to keep connection alive without pushing redundant static market data
@@ -554,10 +847,14 @@ export function createApp() {
     }, 15000);
 
     eventEmitter.on("market_update", onMarketUpdate);
+    eventEmitter.on("bet_placed", onBetPlaced);
+    eventEmitter.on(BET_PLACED_CHANNEL, onBetPlaced);
 
     res.on("close", () => {
       clearInterval(heartbeatTimer);
       eventEmitter.off("market_update", onMarketUpdate);
+      eventEmitter.off("bet_placed", onBetPlaced);
+      eventEmitter.off(BET_PLACED_CHANNEL, onBetPlaced);
     });
   });
   // GET /api/events/:seq/raw — raw un-decoded topics and data for a single event.
@@ -661,7 +958,22 @@ export function createApp() {
       }
 
       await db.upsertContractMeta({ ...req.body, registered_by: registeredBy });
+      await functionsCache.invalidate();
       res.status(201).json({ ok: true });
+    })
+  );
+
+  // DELETE /api/v1/contracts/:id — remove contract ABI metadata
+  v1Router.delete(
+    "/contracts/:id",
+    requireAdminKey,
+    asyncHandler(async (req, res) => {
+      const deleted = await db.deleteContractMeta(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      await functionsCache.invalidate();
+      res.json({ ok: true });
     })
   );
 
@@ -686,6 +998,7 @@ export function createApp() {
   app.post("/api/oracle/attestations", handleOracleAttestation);
   app.post("/api/oracle/attestation", handleOracleAttestation);
 
+  app.use("/api/v1", v1Router);
   return app;
 }
 
