@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, useCallback } from "react";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 export const PROTOCOL_FEE_RATE = 0.02;
 
@@ -22,7 +23,8 @@ export interface BetSlipProps {
   outcome?: string;
   marketLabel?: string;
   onStakeChange?: (stake: number) => void;
-  onPlaceBet?: (stake: number, netReturn?: number) => void;
+  /** Return false when the caller reports the outcome itself. */
+  onPlaceBet?: (stake: number, netReturn?: number) => void | boolean;
 }
 
 function nonNegative(value: number): number {
@@ -78,6 +80,7 @@ export default function BetSlip({
   const stakeInputId = useId();
   const [stakeText, setStakeText] = useState(String(nonNegative(initialStake)));
   const [isOpen, setIsOpen] = useState(false);
+  const drawerRef = useDialogFocus<HTMLElement>({ open: isOpen, onClose: () => setIsOpen(false) });
   const [placed, setPlaced] = useState(false);
 
   const stake = nonNegative(Number(stakeText));
@@ -106,8 +109,7 @@ export default function BetSlip({
 
   const handlePlaceBet = () => {
     if (stake <= 0) return;
-    onPlaceBet?.(stake, estimate.netReturn);
-    setPlaced(true);
+    if (onPlaceBet?.(stake, estimate.netReturn) !== false) setPlaced(true);
   };
 
   return (
@@ -131,6 +133,9 @@ export default function BetSlip({
       )}
 
       <aside
+        ref={drawerRef}
+        role={isOpen ? "dialog" : undefined}
+        aria-modal={isOpen || undefined}
         className={`bet-slip${isOpen ? " bet-slip--open" : ""} card`}
         aria-label="Bet slip payout calculator"
         style={{ display: "flex", flexDirection: "column", gap: 16 }}

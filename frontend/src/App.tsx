@@ -13,7 +13,6 @@ import BettingPage from "./pages/BettingPage";
 import SettingsPage from "./pages/SettingsPage";
 import ReferralsPage from "./pages/ReferralsPage";
 import ProfilePage from "./pages/ProfilePage";
-import MarketsPage from "./pages/MarketsPage";
 import MarketPage from "./pages/MarketPage";
 import DisputesPage from "./pages/DisputesPage";
 import DisputeDetailPage from "./pages/DisputeDetailPage";
@@ -26,9 +25,10 @@ export default function App() {
 
 
     <div className="app">
+      <a className="skip-link" href="#main-content">Skip to main content</a>
       <Nav />
       <ErrorBoundary resetKey={location.pathname}>
-        <main style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 16px" }}>
+        <main id="main-content" tabIndex={-1} style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 16px" }}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/markets" element={<MarketsPage />} />

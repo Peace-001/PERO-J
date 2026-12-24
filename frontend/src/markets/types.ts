@@ -1,4 +1,4 @@
-export type OracleState = "submitted" | "challenged" | "finalized";
+export type OracleState = "open" | "submitted" | "challenged" | "finalized";
 
 export interface Market {
   id: string;
@@ -7,6 +7,8 @@ export interface Market {
   challengeDeadline: string;
   challengeBondXlm?: number;
   challengeRewardXlm?: number;
+  yesPoolXlm?: number;
+  noPoolXlm?: number;
   outcome?: string;
   finalizedTxHash?: string;
   finalizedLedger?: number;

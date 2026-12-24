@@ -3,19 +3,27 @@ import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import ChallengeOutcomeModal from "../components/ChallengeOutcomeModal";
 import FinalizeMarketButton from "../components/FinalizeMarketButton";
+import OpenMarketPanel from "../components/OpenMarketPanel";
 import { useCountdown, formatCountdown } from "../hooks/useCountdown";
 import { useDispute } from "../hooks/useDisputes";
 import { useMarket } from "../hooks/useMarkets";
 import { markMarketChallenged, recordFinalization, writeMarket } from "../markets/storage";
-import type { Market } from "../markets/types";
+import type { Market, OracleState } from "../markets/types";
 import { shortenTxHash, stellarExpertTxUrl } from "../oracleBonds";
+
+const STATE_LABELS: Record<OracleState, string> = {
+  open: "Open",
+  submitted: "Submitted",
+  challenged: "Challenged",
+  finalized: "Finalized",
+};
 
 export default function MarketPage() {
   const { id = "" } = useParams();
   const market = useMarket(id);
   const dispute = useDispute(id);
   const queryClient = useQueryClient();
-  const remaining = useCountdown(market?.challengeDeadline ?? "");
+  const remaining = useCountdown(market?.challengeDeadline ?? "", market?.oracleState === "submitted");
   const [challengeOpen, setChallengeOpen] = useState(false);
   const [challengeSnapshot, setChallengeSnapshot] = useState<Market | undefined>();
 
@@ -44,14 +52,16 @@ export default function MarketPage() {
         <h2 style={{ marginBottom: 12 }}>{market.title}</h2>
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span className={`badge ${isFinalized ? "green" : "yellow"}`}>
-            {isFinalized ? "Finalized" : market.oracleState === "challenged" ? "Challenged" : "Submitted"}
+            {STATE_LABELS[market.oracleState]}
           </span>
           <code style={{ fontSize: 12, color: "var(--muted)" }}>{market.id}</code>
-          {dispute && <Link to={`/disputes/${market.id}`}>View dispute details</Link>}
+          {dispute && market.oracleState !== "challenged" && <Link to={`/disputes/${market.id}`}>View dispute details</Link>}
         </div>
       </section>
 
-      <section className="card">
+      {market.oracleState === "open" && <OpenMarketPanel key={market.id} market={market} />}
+
+      {market.oracleState !== "open" && <section className="card">
         <h3 style={{ marginBottom: 12 }}>Outcome</h3>
         {isFinalized ? (
           <div className="claimable-state">
@@ -71,6 +81,11 @@ export default function MarketPage() {
                 </a>
               </p>
             )}
+          </div>
+        ) : market.oracleState === "challenged" ? (
+          <div role="status">
+            <p style={{ marginBottom: 12 }}>This outcome is disputed and under council review.</p>
+            <Link to={`/disputes/${market.id}`}>View dispute</Link>
           </div>
         ) : (
           <>
@@ -99,7 +114,7 @@ export default function MarketPage() {
             )}
           </>
         )}
-      </section>
+      </section>}
 
       <ChallengeOutcomeModal
         open={challengeOpen}

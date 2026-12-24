@@ -69,7 +69,8 @@ function isMarket(value: unknown): value is Market {
   return (
     typeof market.id === "string" &&
     typeof market.title === "string" &&
-    (market.oracleState === "submitted" ||
+    (market.oracleState === "open" ||
+      market.oracleState === "submitted" ||
       market.oracleState === "challenged" ||
       market.oracleState === "finalized") &&
     typeof market.challengeDeadline === "string"

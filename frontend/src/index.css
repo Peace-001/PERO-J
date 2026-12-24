@@ -34,6 +34,18 @@
   --yellow:        #9a6700;
   --yellow-bg:     #fff8c5;
 
+  /* Market status badges */
+  --badge-open-bg: #f1f3f5;
+  --badge-open-fg: #57606a;
+  --badge-proposed-bg: #fff8c5;
+  --badge-proposed-fg: #7d4e00;
+  --badge-disputed-bg: #ffebe9;
+  --badge-disputed-fg: #a40e26;
+  --badge-review-bg: #f3e8ff;
+  --badge-review-fg: #6b21a8;
+  --badge-finalized-bg: #dafbe1;
+  --badge-finalized-fg: #116329;
+
   /* Shortcuts kept for backwards compat */
   --bg:            var(--bg-primary);
   --text:          var(--text-primary);
@@ -81,6 +93,18 @@
     --yellow:        #d29922;
     --yellow-bg:     #272115;
 
+    /* Market status badges */
+    --badge-open-bg: #21262d;
+    --badge-open-fg: #c9d1d9;
+    --badge-proposed-bg: #272115;
+    --badge-proposed-fg: #e3b341;
+    --badge-disputed-bg: #2d1117;
+    --badge-disputed-fg: #ff7b72;
+    --badge-review-bg: #271a3d;
+    --badge-review-fg: #d2a8ff;
+    --badge-finalized-bg: #122119;
+    --badge-finalized-fg: #56d364;
+
     --bg:            var(--bg-primary);
     --text:          var(--text-primary);
     --muted:         var(--text-secondary);
@@ -127,6 +151,18 @@
   --yellow:        #d29922;
   --yellow-bg:     #272115;
 
+  /* Market status badges */
+  --badge-open-bg: #21262d;
+  --badge-open-fg: #c9d1d9;
+  --badge-proposed-bg: #272115;
+  --badge-proposed-fg: #e3b341;
+  --badge-disputed-bg: #2d1117;
+  --badge-disputed-fg: #ff7b72;
+  --badge-review-bg: #271a3d;
+  --badge-review-fg: #d2a8ff;
+  --badge-finalized-bg: #122119;
+  --badge-finalized-fg: #56d364;
+
   --bg:            var(--bg-primary);
   --text:          var(--text-primary);
   --muted:         var(--text-secondary);
@@ -146,6 +182,19 @@
 }
 
 html, body { max-width: 100%; overflow-x: hidden; }
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 1100;
+  padding: 8px 16px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: translateY(0); }
 
 body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; font-size: 14px; }
 
@@ -863,7 +912,13 @@ button:disabled {
 
 input[type="radio"], input[type="checkbox"], input[type="range"] { width: auto; }
 @media (prefers-reduced-motion: reduce) {
-  body, a, input, select, button, .card, .badge { transition: none; }
+  /* !important also overrides inline styles (AnimatedOdds, Skeleton, status pulse). */
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .wallet-nav-button {

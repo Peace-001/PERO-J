@@ -4,6 +4,7 @@ import { formatXlm } from "../oracleBonds";
 import { SorobanChallengeGateway, type ChallengeGateway } from "../markets/challengeGateway";
 import type { FinalizeResult } from "../markets/types";
 import { formatCountdown, useCountdown } from "../hooks/useCountdown";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 
 interface Props {
   open: boolean;
@@ -31,8 +32,9 @@ export default function ChallengeOutcomeModal({
   gateway,
 }: Props) {
   const toast = useToast();
-  const remaining = useCountdown(challengeDeadline);
+  const remaining = useCountdown(challengeDeadline, open);
   const [pending, setPending] = useState(false);
+  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose, pending });
   const canChallenge = remaining > 0 && requiredBondXlm > 0;
 
   if (!open) return null;
@@ -63,7 +65,7 @@ export default function ChallengeOutcomeModal({
         if (event.target === event.currentTarget && !pending) onClose();
       }}
     >
-      <div className="challenge-modal" role="dialog" aria-modal="true" aria-labelledby="challenge-title">
+      <div ref={dialogRef} className="challenge-modal" role="dialog" aria-modal="true" aria-labelledby="challenge-title">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
           <h2 id="challenge-title">Challenge outcome</h2>
           <button type="button" aria-label="Close challenge dialog" onClick={onClose} disabled={pending}>

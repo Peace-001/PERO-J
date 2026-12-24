@@ -12,62 +12,62 @@ const ORACLE_STATUSES: Record<string, OracleStatus> = {
   pending: {
     label: "Open",
     description: "No oracle outcome has been proposed yet.",
-    background: "#f1f3f5",
-    color: "#57606a",
+    background: "var(--badge-open-bg)",
+    color: "var(--badge-open-fg)",
   },
   open: {
     label: "Open",
     description: "No oracle outcome has been proposed yet.",
-    background: "#f1f3f5",
-    color: "#57606a",
+    background: "var(--badge-open-bg)",
+    color: "var(--badge-open-fg)",
   },
   submitted: {
     label: "Outcome Proposed",
     description: "An oracle has proposed an outcome; the challenge period is active.",
-    background: "#fff8c5",
-    color: "#7d4e00",
+    background: "var(--badge-proposed-bg)",
+    color: "var(--badge-proposed-fg)",
   },
   proposed: {
     label: "Outcome Proposed",
     description: "An oracle has proposed an outcome; the challenge period is active.",
-    background: "#fff8c5",
-    color: "#7d4e00",
+    background: "var(--badge-proposed-bg)",
+    color: "var(--badge-proposed-fg)",
   },
   disputed: {
     label: "Dispute Active",
     description: "The proposed outcome has been challenged and is being disputed.",
-    background: "#ffebe9",
-    color: "#a40e26",
+    background: "var(--badge-disputed-bg)",
+    color: "var(--badge-disputed-fg)",
   },
   challenged: {
     label: "Dispute Active",
     description: "The proposed outcome has been challenged and is being disputed.",
-    background: "#ffebe9",
-    color: "#a40e26",
+    background: "var(--badge-disputed-bg)",
+    color: "var(--badge-disputed-fg)",
   },
   council_review: {
     label: "Council Review",
     description: "The dispute is under review by the oracle council.",
-    background: "#f3e8ff",
-    color: "#6b21a8",
+    background: "var(--badge-review-bg)",
+    color: "var(--badge-review-fg)",
   },
   "council-review": {
     label: "Council Review",
     description: "The dispute is under review by the oracle council.",
-    background: "#f3e8ff",
-    color: "#6b21a8",
+    background: "var(--badge-review-bg)",
+    color: "var(--badge-review-fg)",
   },
   finalized: {
     label: "Finalized",
     description: "The oracle outcome is final.",
-    background: "#dafbe1",
-    color: "#116329",
+    background: "var(--badge-finalized-bg)",
+    color: "var(--badge-finalized-fg)",
   },
   closed: {
     label: "Closed",
     description: "This market is closed.",
-    background: "#f1f3f5",
-    color: "#57606a",
+    background: "var(--badge-open-bg)",
+    color: "var(--badge-open-fg)",
   },
 };
 
@@ -77,15 +77,15 @@ export function getOracleStatus(state?: string | null): OracleStatus {
     return {
       label: "Status unavailable",
       description: "Oracle status has not been reported.",
-      background: "#f1f3f5",
-      color: "#57606a",
+      background: "var(--badge-open-bg)",
+      color: "var(--badge-open-fg)",
     };
   }
   return ORACLE_STATUSES[normalized] ?? {
     label: normalized.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase()),
     description: `Oracle state: ${normalized}.`,
-    background: "#f1f3f5",
-    color: "#57606a",
+    background: "var(--badge-open-bg)",
+    color: "var(--badge-open-fg)",
   };
 }
 

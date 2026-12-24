@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
 
-export function useCountdown(deadline: string): number {
+export function useCountdown(deadline: string, enabled = true): number {
   const deadlineMs = Date.parse(deadline);
   const [remaining, setRemaining] = useState(() => Math.max(0, deadlineMs - Date.now()));
 
   useEffect(() => {
+    if (!enabled) return;
     const tick = () => setRemaining(Math.max(0, deadlineMs - Date.now()));
     tick();
     const interval = window.setInterval(tick, 1_000);
     return () => window.clearInterval(interval);
-  }, [deadlineMs]);
+  }, [deadlineMs, enabled]);
 
   return remaining;
 }

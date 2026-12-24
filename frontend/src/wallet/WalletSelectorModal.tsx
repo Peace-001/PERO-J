@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useWallet } from "./WalletProvider";
 import { wallets } from "./walletKit";
 
@@ -56,14 +56,7 @@ function WalletIcon({ name }: { name: string }) {
 export function WalletSelectorModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { address, providerId, status, error, connectingId, availability, connect, disconnect, clearError } = useWallet();
 
-  useEffect(() => {
-    if (!open) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
+  const dialogRef = useDialogFocus<HTMLDivElement>({ open, onClose });
 
   if (!open) return null;
 
@@ -71,7 +64,7 @@ export function WalletSelectorModal({ open, onClose }: { open: boolean; onClose:
     <div className="wallet-modal-backdrop" onMouseDown={event => {
       if (event.target === event.currentTarget) onClose();
     }}>
-      <div className="wallet-modal" role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
+      <div ref={dialogRef} className="wallet-modal" role="dialog" aria-modal="true" aria-labelledby="wallet-modal-title">
         <div className="wallet-modal-header">
           <h2 id="wallet-modal-title">Connect a Stellar wallet</h2>
           <button type="button" className="wallet-modal-close" aria-label="Close wallet selector" onClick={onClose}>
