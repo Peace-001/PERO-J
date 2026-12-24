@@ -1171,6 +1171,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`ae5e3af`](../../commit/ae5e3af3616e2f6204b0fdbe233ecd69a418d391))
+
 - Auto-update CHANGELOG.md [skip ci] ([`d953254`](../../commit/d95325459f94672c9d9941406ac7a750167609c2))
 
 - Auto-update CHANGELOG.md [skip ci] ([`1498800`](../../commit/14988004bfa894afc9dbcd906cc709cfa7b07d31))
@@ -2548,6 +2550,27 @@ Closes [#3](../../issues/3) — Parse ScVal Types to Native JavaScript Types
 - Serve leaderboard from materialized view refreshed every 60s ([`2b406b4`](../../commit/2b406b4dce3bdfdbe65582ef57f4451b76bfc94d))
 
 Closes [#988](../../issues/988)
+
+
+- Add chunked ledger range fetching and SIGINT checkpoint flush to backfill.js ([`8425c98`](../../commit/8425c9861a2de10ef7d992c5b5ef0468bdb84200))
+
+- Add indexer/src/backfill.js with batched getEvents fetching:
+    - parseBackfillArgs: --from-ledger, --to-ledger, --batch-size (default 100),
+      --rps (default 10, 0=unlimited), --contract-id optional filter
+    - createRateLimiter: interval-based throttle between RPC calls
+    - fetchAndPersistBatch: one getEvents call per batch with cursor pagination,
+      skips events beyond batchEnd, accepts upsertEvent override for testability
+    - runBackfill: resumes from persisted checkpoint (checkpoint+1) on re-run,
+      installs SIGINT/SIGTERM handlers that break after current batch and exit 0,
+      flushes setBackfillCheckpoint after every committed batch
+
+  - Add db.getBackfillCheckpoint() and db.setBackfillCheckpoint(ledger) to
+    indexer/src/db.js using indexer_state key 'backfill_checkpoint'
+
+  - Add 'backfill' npm script to indexer/package.json
+
+  - Add indexer/test/backfill.test.js: 27 tests covering all acceptance criteria
+    (batched RPC calls, checkpoint resume without duplicates, per-batch flush)
 
 
 
