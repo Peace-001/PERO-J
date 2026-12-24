@@ -7,7 +7,7 @@ This guide documents how to simulate alert conditions and verify alerting behavi
 | Alert Name | Metric Expression | Duration | Severity | Notification |
 |---|---|---|---|---|
 | `IndexerStalled` | `indexer_lag_ledgers > 100` | 3m | `critical` | PagerDuty + Slack |
-| `RPCHighErrorRate` | `rate(rpc_errors_total[5m]) > 0.05` | 2m | `high` | Discord + Slack |
+| `RPCHighErrorRate` | `rate(rpc_errors_total[5m]) / clamp_min(rate(rpc_requests_total[5m]), 1) > 0.05` | 2m | `high` | Discord + Slack |
 
 ## 2. Simulating Indexer Stall (`IndexerStalled`)
 
@@ -46,24 +46,26 @@ The indexer lag metric `indexer_lag_ledgers` represents `stellar_network_head_le
 ## 3. Simulating RPC Failure Burst (`RPCHighErrorRate`)
 
 ### Trigger Condition
-When `rate(rpc_errors_total[5m]) > 0.05` (more than 5% error rate or >0.05 errors/second depending on counter configuration) for 2 minutes, the high-severity alert fires.
+When the ratio of failed RPC requests to total RPC requests exceeds 5% over 5 minutes for 2 minutes, the high-severity alert fires. The denominator is clamped to at least 1 request per second to avoid division by zero.
 
 ### Simulation Procedure
 
 1. **Simulate Failure Metric Injection**:
    ```bash
-   # Inject burst of errors into test counter
+   # Inject increasing request and failure counters at a 10% failure ratio
    for i in {1..30}; do
-     curl -s -X POST -d "rpc_errors_total 100\n" http://localhost:9091/metrics/job/rpc-adapter
+     requests=$((i * 10))
+     curl -s -X POST --data-binary "$(printf 'rpc_requests_total %s\nrpc_errors_total %s\n' "$requests" "$i")" \
+       http://localhost:9091/metrics/job/rpc-adapter
      sleep 2
    done
    ```
 
 2. **Verify Alert State in Prometheus**:
-   - Query: `rate(rpc_errors_total[5m]) > 0.05`
+   - Query: `rate(rpc_errors_total[5m]) / clamp_min(rate(rpc_requests_total[5m]), 1) > 0.05`
    - Navigate to `http://localhost:9090/alerts`
    - Verify `RPCHighErrorRate` enters `FIRING` state after 2 minutes.
    - Inspect annotations: ensure `runbook_url` links to `docs/ORACLE_ADAPTER_FRESHNESS.md`.
 
 3. **Resolution**:
-   Halt error injection; once the 5-minute rolling rate falls below 0.05, Prometheus clears the alert and Alertmanager issues a resolve notification.
+   Halt error injection; once the 5-minute rolling error ratio falls below 5%, Prometheus clears the alert and Alertmanager issues a resolve notification.

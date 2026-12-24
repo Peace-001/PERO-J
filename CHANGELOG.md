@@ -8,6 +8,283 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Bug Fixes
 
+- Gate challenge action by state and add bet slip to market page ([`5572931`](../../commit/557293163f1ca5b1b31800d2881757b18e205bb3))
+
+- Invalidate distinct functions cache across replicas ([`742b133`](../../commit/742b13310f594a10fce6c72b5fd7e043547eb5cb))
+
+- Restore api.js and redis.js truncated by merge e4ff360 ([`37bbcd0`](../../commit/37bbcd0ad1a1ed9afd6e1fc734355e094045bc4e))
+
+- Add bounded raw_topics validation guard ([`e6762f4`](../../commit/e6762f4d4d6255b26b8c9e25c6f43f476e1c03f1))
+
+Closes [#1292](../../issues/1292), Closes [#1293](../../issues/1293), Closes [#1294](../../issues/1294), Closes [#1295](../../issues/1295)
+
+
+- Add indexer/scripts/generate-openapi.js referenced by prestart ([`4895d4a`](../../commit/4895d4a24c8e19b71a13c4d5c546cb51405a73fd))
+
+Closes [#1300](../../issues/1300), Closes [#1301](../../issues/1301), Closes [#1302](../../issues/1302), Closes [#1304](../../issues/1304)
+
+
+- Decode contract addresses (C...) in extractAddresses and add depth guard ([`b461b0e`](../../commit/b461b0e51a6f0f550d866effe63d7cd93e97e9eb))
+
+- Make the oracle the single council inactivity monitor with one dedup key per dispute ([#1361](../../issues/1361)) ([`8781a83`](../../commit/8781a83db072476ce87de6f29116fb336b86a15d))
+
+Closes [#1361](../../issues/1361)
+
+
+- Allow small future clock-skew tolerance in freshness check ([#1358](../../issues/1358)) ([`8f1416b`](../../commit/8f1416be67c9ab85d5fcefc847b2a5700ce780c2))
+
+Closes [#1358](../../issues/1358)
+
+
+- Assert the v1 events response shape ([#1391](../../issues/1391)) ([`02d8abd`](../../commit/02d8abd7237d66450167252e44d2ab968d8b7623))
+
+Closes [#1391](../../issues/1391)
+
+
+- Enforce bet integrity constraints ([#1372](../../issues/1372)) ([`7e8eb55`](../../commit/7e8eb55c15b39a22ee36f2a1f832d487b9b24729))
+
+Closes [#1372](../../issues/1372)
+
+
+- Safely set rotated PostgreSQL passwords ([#1370](../../issues/1370)) ([`7957c2b`](../../commit/7957c2b0ba28e244157db68b1e844db956ee1f30))
+
+Closes [#1370](../../issues/1370)
+
+
+- Retain archived bets in leaderboard ranks ([#1365](../../issues/1365)) ([`4f41e8c`](../../commit/4f41e8cdab088ab6311cc54c40e3f502ccc01b37))
+
+Closes [#1365](../../issues/1365)
+
+
+- Archive only resolved market bets ([#1364](../../issues/1364)) ([`4c58958`](../../commit/4c58958f8edf9bcfccba4894e75b7a528294e915))
+
+Closes [#1364](../../issues/1364)
+
+
+- Add initial SQL schema migration ([#1363](../../issues/1363)) ([`9a152fb`](../../commit/9a152fb9526859f38ae4c77dbab3138ca2aad3ae))
+
+Closes [#1363](../../issues/1363)
+
+
+- Validate and serve SEP-1 metadata ([#1381](../../issues/1381)) ([`3a40a6d`](../../commit/3a40a6d8280464436825c5d461541b03cad8e292))
+
+Closes [#1381](../../issues/1381)
+
+
+- Gate and verify mainnet deployments ([#1380](../../issues/1380)) ([`0a3b745`](../../commit/0a3b745659df6378c9fd18ba9f4cf34f8f0e643a))
+
+Closes [#1380](../../issues/1380)
+
+
+- Run migrations before staging rollout ([#1379](../../issues/1379)) ([`92b672b`](../../commit/92b672b3660158adb1152660041172bb3e489352))
+
+Closes [#1379](../../issues/1379)
+
+
+- Add frontend security headers and health endpoint ([#1378](../../issues/1378)) ([`c79a366`](../../commit/c79a36689f61f2c619cd34a8e0ce28f4e8f2f787))
+
+Closes [#1378](../../issues/1378)
+
+
+- Persist monitoring data and mount alert rules ([#1377](../../issues/1377)) ([`1a119f0`](../../commit/1a119f0fa39ce44d2538e6fc9f8586f755149b3e))
+
+Closes [#1377](../../issues/1377)
+
+
+- Harden Kubernetes workload containers ([#1376](../../issues/1376)) ([`a8d90fc`](../../commit/a8d90fc3d6f0dde8afdb378663201f970c0855ad))
+
+Closes [#1376](../../issues/1376)
+
+
+- Use valid Kubernetes service and Stellar URLs ([#1374](../../issues/1374)) ([`fc209bc`](../../commit/fc209bc1d71ec9bd1070817c965cb4140139a3e3))
+
+Closes [#1374](../../issues/1374)
+
+
+- Support labelled Prometheus gauges ([#1389](../../issues/1389)) ([`5c3184e`](../../commit/5c3184ebc7eff5992afe52066155adcbdd7134ef))
+
+Closes [#1389](../../issues/1389)
+
+
+- Repair monitoring rules and operational gauges ([#1388](../../issues/1388)) ([`867fa68`](../../commit/867fa68e52a0a7d08b91547dcfb882a77ccebf29))
+
+Closes [#1388](../../issues/1388)
+
+
+- Validate environment configuration ([#1387](../../issues/1387)) ([`da8a0f5`](../../commit/da8a0f55c23bfa26b27a0805866c30e08e6558f4))
+
+Closes [#1387](../../issues/1387)
+
+
+- Account for base reserves and liabilities in walletMonitor.js ([`fac0976`](../../commit/fac097658d50f290855fcd59c23bdf70eae3fdea))
+
+The previous approach compared raw nativeBalance.balance against minFloorXlm.
+  On Stellar, two deductions reduce what can actually be spent:
+
+    1. Minimum base reserve:
+         (2 + subentry_count + num_sponsoring - num_sponsored) × 0.5 XLM
+       Accounts with many subentries (trustlines, offers, signers) lock a
+       significant amount, causing op_underfunded on bond transactions even
+       when the monitor reported isLow: false.
+
+    2. Selling liabilities:
+       XLM committed to open DEX offers is unavailable for fee payments.
+
+  Changes
+  ───────
+  - oracle/src/walletMonitor.js (new)
+    • parseStroops(): converts Horizon 7-decimal strings to BigInt stroops,
+      avoiding all floating-point rounding.
+    • formatXlm(): formats stroop BigInts back to 7-decimal XLM strings.
+    • computeMinReserveStroops(): implements the full Stellar reserve formula
+      including num_sponsoring / num_sponsored (protocol 15).
+    • findNativeBalance(): locates the native entry in account.balances.
+    • checkHotWalletBalance({ address, minFloorXlm, fetchAccount,
+        baseReserveStroops? }):
+      — fetches the account via the injected fetchAccount function
+      — computes reservedBalance = minReserve + sellingLiabilities
+      — computes spendableBalance = total - reserved (clamped to 0)
+      — returns { totalBalance, reservedBalance, spendableBalance,
+                  minFloor, isLow }
+      — accepts an optional baseReserveStroops override for private networks
+
+  - oracle/test/walletMonitor.test.js (new)
+    39 unit tests covering:
+    • parseStroops: Horizon strings, padding, truncation, no-decimal, errors
+    • formatXlm: round-trip, zero, negative, 1 stroop
+    • computeMinReserveStroops: base formula, sponsoring, sponsored, edge cases
+    • findNativeBalance: found, missing, non-array
+    • checkHotWalletBalance: motivating case (55 XLM / 10 subentries / 20 XLM
+      liabilities → 29 XLM spendable, isLow: true for floor=30), boundary
+      (floor=29 → isLow: false), clamp, custom baseReserveStroops, BigInt
+      drift test, error paths
+
+  Closes [#1354](../../issues/1354)
+
+
+- Verify checksums for PostgreSQL backups ([#1369](../../issues/1369)) ([`2cba179`](../../commit/2cba1795b94c8c7db6df6d149a17796d0c0a0fa1))
+
+Closes [#1369](../../issues/1369)
+
+
+- Normalize DLQ timestamps and retry state ([#1366](../../issues/1366)) ([`2b0aea0`](../../commit/2b0aea03f509548090694d34fc712cef77e15b18))
+
+Closes [#1366](../../issues/1366)
+
+
+- Cover the workspace in Makefile targets ([#1383](../../issues/1383)) ([`e52ac2b`](../../commit/e52ac2b73e36178d4bdea8d9c7fa2b92040ef269))
+
+Closes [#1383](../../issues/1383)
+
+
+- [#1335](../../issues/1335) fix(indexer): wire DLQ retry worker, drift detector, and reor ([`318e59f`](../../commit/318e59fb3e2c314100fdb0ce3e97b9d8ecf86d96))
+
+Closes [#1335](../../issues/1335)
+
+
+- [#1334](../../issues/1334) refactor(indexer): unify duplicate indexer/src/indexer.js, ev ([`be0864f`](../../commit/be0864f76c76c550c6fc868d380979e0a0ca62ec))
+
+Closes [#1334](../../issues/1334)
+
+
+- [#1329](../../issues/1329) fix(frontend): sync ReferralsPage with connected wallet addre ([`85759c9`](../../commit/85759c99ab4e58616bc66aef2e46e78e03b554bd))
+
+Closes [#1329](../../issues/1329)
+
+
+- [#1328](../../issues/1328) fix(frontend): replace hardcoded testnet Stellar Expert URLs ([`1be61fc`](../../commit/1be61fcdf828c1974753a863c5ba7f765cf81b0a))
+
+Closes [#1328](../../issues/1328)
+
+
+- [#1207](../../issues/1207) security: add input sanitization and length limits on market ([`2fc32ab`](../../commit/2fc32abbc58e9b76ba1774d0305908af7c8df3da))
+
+Closes [#1207](../../issues/1207)
+
+
+- [#1206](../../issues/1206) security: implement multi-signature admin key requirement for ([`785c5d9`](../../commit/785c5d9dd718db0a93a8422e96b49775ea4a577c))
+
+Closes [#1206](../../issues/1206)
+
+
+- [#1205](../../issues/1205) security: conduct formal invariant audit for contract balance ([`0dd6cd0`](../../commit/0dd6cd048c0b9f6b8f564d827760595b568481db))
+
+Closes [#1205](../../issues/1205)
+
+
+- [#1204](../../issues/1204) feat(monitoring): implement Discord/Slack webhook notificatio ([`db26774`](../../commit/db2677461869616c5026fc4bfd1b7fe8bc0f80cf))
+
+Closes [#1204](../../issues/1204)
+
+
+- [#1203](../../issues/1203) feat(monitoring): configure synthetic probe monitoring fronte ([`a0e5702`](../../commit/a0e5702b48142d6626df3fe41c729c61f166a08c))
+
+Closes [#1203](../../issues/1203)
+
+
+- [#1202](../../issues/1202) docs(monitoring): compile runbook index mapping each operatio ([`fe70c66`](../../commit/fe70c66e718dddbd20a9f0078e0a3a35d5ecad05))
+
+Closes [#1202](../../issues/1202)
+
+
+- [#1201](../../issues/1201) feat(monitoring): deploy public status page displaying networ ([`27a04ab`](../../commit/27a04ab3ca1ec8cd295c5fc9c4b67ee285176060))
+
+Closes [#1201](../../issues/1201)
+
+
+- [#1200](../../issues/1200) feat(monitoring): implement Grafana dashboards for pipeline h ([`40aea53`](../../commit/40aea5382a698a7eaeead0fbb59dff6d4ede5160))
+
+Closes [#1200](../../issues/1200)
+
+
+- [#818](../../issues/818) make database connection pool size configurable via DATABASE_POOL_SIZE ([`91ac58f`](../../commit/91ac58f14f1b1efa80b82caafc2992d092690d45))
+
+- Harden staging deployment workflow ([`2e3ce9b`](../../commit/2e3ce9bc53f1ec9ed86a2fca572d6cdf549cce0a))
+
+- Sanitize query params and validate sort fields ([#1153](../../issues/1153)) ([`3892704`](../../commit/38927049dba2c3f58f349c7d151299073473a614))
+
+- Audit accessibility (a11y) landmarks, ARIA labels, and keyboard navigation ([`caae887`](../../commit/caae887e40c7c8ede4770bdd998f181b7d13434e))
+
+- [#1211](../../issues/1211) test: develop end-to-end integration test covering complete l ([`fc2230d`](../../commit/fc2230d0d120303016e887d9d8db47521c43723d))
+
+Closes [#1211](../../issues/1211)
+
+
+- [#1210](../../issues/1210) security: implement replay attack defenses on off-chain oracl ([`6198aa2`](../../commit/6198aa2bfbb5933a1c4a54cc6a2fb402e1eed4be))
+
+Closes [#1210](../../issues/1210)
+
+
+- [#1209](../../issues/1209) security: add slippage protection for user bets placed during ([`45ebe10`](../../commit/45ebe100f8642849b0d76297722d57b6077b6c5c))
+
+Closes [#1209](../../issues/1209)
+
+
+- [#1208](../../issues/1208) security: implement CORS and security headers policy (CSP, HS ([`d72bfdb`](../../commit/d72bfdbed60657306a6d6a2ec370c198f18cb9ad))
+
+Closes [#1208](../../issues/1208)
+
+
+- [#1199](../../issues/1199) feat(monitoring): configure alert rules for stuck markets (>4 ([`62549f7`](../../commit/62549f7a7db787441e97b899176644effb92f7ff))
+
+Closes [#1199](../../issues/1199)
+
+
+- [#1198](../../issues/1198) feat(monitoring): configure alert rules for indexer stall (la ([`fc09158`](../../commit/fc091584fb90d48fc14ba44c179a33e1f6d919c7))
+
+Closes [#1198](../../issues/1198)
+
+
+- [#1197](../../issues/1197) feat(monitoring): set up Prometheus scraping configuration an ([`8c8abd0`](../../commit/8c8abd031664e9044d0ee47dcddc8ed20cddfc55))
+
+Closes [#1197](../../issues/1197)
+
+
+- [#1196](../../issues/1196) infra: implement automated secret rotation runbook and script ([`91ff0b1`](../../commit/91ff0b16670ab1eb115b676fd293e8db40c4371f))
+
+Closes [#1196](../../issues/1196)
+
+
 - Add full jitter backoff to Soroban RPC retries ([`fea638f`](../../commit/fea638fd26eea96d91de73c8a386130c74b9554c))
 
 Closes [#938](../../issues/938)
@@ -1013,10 +1290,156 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### CI / CD
 
+- Test the full Rust workspace ([#1373](../../issues/1373)) ([`300b41c`](../../commit/300b41c3c880300e5bf16f0d894ec3b1878c6444))
+
+Closes [#1373](../../issues/1373)
+
+
+- Validate infrastructure configuration ([#1385](../../issues/1385)) ([`16af3be`](../../commit/16af3be5c8e29ce741a81e2f5dc2b58d80c51a3d))
+
+Closes [#1385](../../issues/1385)
+
+
+- Verify Soroban WASM and staging deployments ([`676f1bd`](../../commit/676f1bd189e2d5193e634034298f6450500b01d3))
+
+- Add cargo audit, npm audit, and dependabot vulnerability scanning ([`fe9d9c1`](../../commit/fe9d9c1174ed4e5537080b803c28984782c24bff))
+
 - Fix frontend Node and lockfile ([`bbf0ec1`](../../commit/bbf0ec1ae4733eb5bde2275dbc0e60b3e50d558d))
 
 
 ### Documentation
+
+- Auto-update CHANGELOG.md [skip ci] ([`22ec6aa`](../../commit/22ec6aa9066ddb1035f0dc1b1d69675c73429ae4))
+
+- Auto-update CHANGELOG.md [skip ci] ([`ff51371`](../../commit/ff513719da7b940616fcf3c384aa7e00dcaf3e62))
+
+- Auto-update CHANGELOG.md [skip ci] ([`2374207`](../../commit/2374207746275ef9b0367038308ab606a2ac0883))
+
+- Auto-update CHANGELOG.md [skip ci] ([`2781abf`](../../commit/2781abf2e57080b3d443cbe949aaf541f2e1f3ee))
+
+- Auto-update CHANGELOG.md [skip ci] ([`91c0711`](../../commit/91c0711e0bdca11bb2c22d93294727060d8e9665))
+
+- Auto-update CHANGELOG.md [skip ci] ([`6152982`](../../commit/61529821a6b7ed6ece68c49e3326076f0dc3cd2f))
+
+- Auto-update CHANGELOG.md [skip ci] ([`dfbd009`](../../commit/dfbd00900e6b33a3024b3eb2b4616f646aaefb81))
+
+- Auto-update CHANGELOG.md [skip ci] ([`30bbaf7`](../../commit/30bbaf7c436533a57a2c525a5669b2463174e0e3))
+
+- Auto-update CHANGELOG.md [skip ci] ([`49d249d`](../../commit/49d249d974e3fdafef29c3c922dc7c21d283fd61))
+
+- Auto-update CHANGELOG.md [skip ci] ([`9d1ab83`](../../commit/9d1ab83bfa425fec130669be6711615d6ee53b15))
+
+- Auto-update CHANGELOG.md [skip ci] ([`ae5e3af`](../../commit/ae5e3af3616e2f6204b0fdbe233ecd69a418d391))
+
+- Auto-update CHANGELOG.md [skip ci] ([`d953254`](../../commit/d95325459f94672c9d9941406ac7a750167609c2))
+
+- Auto-update CHANGELOG.md [skip ci] ([`1498800`](../../commit/14988004bfa894afc9dbcd906cc709cfa7b07d31))
+
+- Auto-update CHANGELOG.md [skip ci] ([`190e72c`](../../commit/190e72c5cfa9dc1458d5776e197a8b4ce351372f))
+
+- Auto-update CHANGELOG.md [skip ci] ([`0e781f3`](../../commit/0e781f3f5c5f306923ef08f14c7a6a56600c4904))
+
+- Add oracle adapter contribution guidance ([`2861354`](../../commit/28613547112de02f8ad764c405b82e7a6db5d044))
+
+- Auto-update CHANGELOG.md [skip ci] ([`5646f5f`](../../commit/5646f5fe76e62b4590b2fa1406eb99a850168a6c))
+
+- Auto-update CHANGELOG.md [skip ci] ([`5dcbae8`](../../commit/5dcbae84f695ca0f81f4a178bb5e1164bc50c4fd))
+
+- Auto-update CHANGELOG.md [skip ci] ([`5a4f352`](../../commit/5a4f3520bcb101435f6109324e2eebed341e5413))
+
+- Auto-update CHANGELOG.md [skip ci] ([`34a0161`](../../commit/34a01615d55ba059faa8d50129dded2d81d78794))
+
+- Auto-update CHANGELOG.md [skip ci] ([`d6bf889`](../../commit/d6bf88923f4621c02a6a195496c6ed883ca5d329))
+
+- Auto-update CHANGELOG.md [skip ci] ([`f0df2e5`](../../commit/f0df2e57484a7099b2f969edb7afad5e702f3352))
+
+- Auto-update CHANGELOG.md [skip ci] ([`f99a2b6`](../../commit/f99a2b698f25598f3ffdfff68cc83766cb0f1620))
+
+- Auto-update CHANGELOG.md [skip ci] ([`2bc7b53`](../../commit/2bc7b53ba86e7a7a1689439ced05caeb2adc9ccd))
+
+- Auto-update CHANGELOG.md [skip ci] ([`ed7d5eb`](../../commit/ed7d5eb1acb88489d0caa551092eb4c7f8d31a6a))
+
+- Auto-update CHANGELOG.md [skip ci] ([`51c9ea9`](../../commit/51c9ea909d970ba93b679ed130f120fb3ce1e791))
+
+- Auto-update CHANGELOG.md [skip ci] ([`5da0500`](../../commit/5da0500e4fbefcdcdc1f5af438e48de33e977fe9))
+
+- Auto-update CHANGELOG.md [skip ci] ([`e961884`](../../commit/e961884682d6e601f7e4365e2cae4feec2b24d6e))
+
+- Auto-update CHANGELOG.md [skip ci] ([`2e59e2f`](../../commit/2e59e2f71087c21529d846c43cf05ee746c2f35b))
+
+- Auto-update CHANGELOG.md [skip ci] ([`daacb20`](../../commit/daacb20a918ca206e9e74b387d275ba2f19774a1))
+
+- Auto-update CHANGELOG.md [skip ci] ([`5155d20`](../../commit/5155d20843d9189b998e387cb872cdd0c69359cd))
+
+- Auto-update CHANGELOG.md [skip ci] ([`8a1ca16`](../../commit/8a1ca1674f63774e8f4fe68d850b02a2ac52443d))
+
+- Auto-update CHANGELOG.md [skip ci] ([`929b861`](../../commit/929b861dc02b95d098c4d7a240e499a7e9fbc75b))
+
+- Auto-update CHANGELOG.md [skip ci] ([`e575b5c`](../../commit/e575b5c878e864b6ac88d2a32185a29455d77562))
+
+- Auto-update CHANGELOG.md [skip ci] ([`11083b8`](../../commit/11083b87f0ced65e16117dbab660c72377439c46))
+
+- Auto-update CHANGELOG.md [skip ci] ([`1e5329b`](../../commit/1e5329b2ee79ddffa8e30133c981157f4d7405c7))
+
+- Auto-update CHANGELOG.md [skip ci] ([`77afe59`](../../commit/77afe59c7f07e0c1bf889c0612a7a87a0be88de0))
+
+- Auto-update CHANGELOG.md [skip ci] ([`cefa0eb`](../../commit/cefa0eb1f0185f39434d791e73a7e0554c716e81))
+
+- Document the optimistic oracle lifecycle ([`9c96675`](../../commit/9c96675b692de2388a9fbad431f57970c087aaf2))
+
+Add state diagrams, bond formulas, challenge windows, council quorum,
+  incentives and submitter/disputer examples, with an explicit record of
+  what the in-tree contracts implement today.
+
+  Closes [#1138](../../issues/1138)
+
+
+- Auto-update CHANGELOG.md [skip ci] ([`d81fac0`](../../commit/d81fac05b25683ab807148b3d3f6f795c1e5048e))
+
+- Auto-update CHANGELOG.md [skip ci] ([`5037c75`](../../commit/5037c7518a264b184e26164a6f92b45953fc2abc))
+
+- Auto-update CHANGELOG.md [skip ci] ([`a64c187`](../../commit/a64c1875ec8c82ef348d316e0fe39afdd8a557c0))
+
+- Auto-update CHANGELOG.md [skip ci] ([`f01b630`](../../commit/f01b630e57b251def8ef443d327fff65e1c3a077))
+
+- Auto-update CHANGELOG.md [skip ci] ([`a39bf18`](../../commit/a39bf1857f99d34148945cb457da807cce9f19c1))
+
+- Auto-update CHANGELOG.md [skip ci] ([`04d8459`](../../commit/04d845997ff4962a6f16757465b6d209587f5e38))
+
+- Auto-update CHANGELOG.md [skip ci] ([`da29fcf`](../../commit/da29fcf0f077be7686998aafe67636a65f1bbd96))
+
+- Auto-update CHANGELOG.md [skip ci] ([`e8f131e`](../../commit/e8f131ec7b8c6578efbaef9932a41084d1e0a502))
+
+- Auto-update CHANGELOG.md [skip ci] ([`4233fed`](../../commit/4233feda9d0803ec22a84d7394423e762736d000))
+
+- Add contract upgrade playbook for live Soroban contracts ([`9669942`](../../commit/9669942e0b1a0b741625cf66d5589abf32033199))
+
+Closes [#1195](../../issues/1195)
+
+
+- Note checkpoint_state already implemented ([#1162](../../issues/1162)) ([`e949130`](../../commit/e9491304c23529d70655869869b968f18e5caaea))
+
+- Auto-update CHANGELOG.md [skip ci] ([`8b36ee2`](../../commit/8b36ee2abf4ab9c48a55697f84b3cb5b3aea5429))
+
+- Auto-update CHANGELOG.md [skip ci] ([`4242992`](../../commit/424299233378789152ad6fbaa67217e87426f75e))
+
+- Auto-update CHANGELOG.md [skip ci] ([`25e392a`](../../commit/25e392abc068e5c7a7e6c84c6ef37d464b965e7f))
+
+- Auto-update CHANGELOG.md [skip ci] ([`a20f195`](../../commit/a20f1958e4705dbf0e54709d73cf44f05b7379c8))
+
+- Note that no duplicate 0008 migration prefix exists on main ([#1155](../../issues/1155)) ([`18f1928`](../../commit/18f1928f0ff87173c889a6904c3c7b6918b80b01))
+
+- Auto-update CHANGELOG.md [skip ci] ([`1805f6d`](../../commit/1805f6de5570c2d5034b90075d2cbfb8b0956e58))
+
+- Auto-update CHANGELOG.md [skip ci] ([`56b48cd`](../../commit/56b48cd01ac3b641f45afe292750f74a30077988))
+
+- Auto-update CHANGELOG.md [skip ci] ([`9c0f51e`](../../commit/9c0f51e537081658137e9d2b37cb57ae38d42da3))
+
+- Auto-update CHANGELOG.md [skip ci] ([`f984ca4`](../../commit/f984ca4c0fa390f36af92e70621f2911b707c697))
+
+- Auto-update CHANGELOG.md [skip ci] ([`6d38d2d`](../../commit/6d38d2d426f791559f39147b8b074605940b1c47))
+
+- Auto-update CHANGELOG.md [skip ci] ([`fe99aae`](../../commit/fe99aae594ab7e748415988da3641bb971567eea))
 
 - Auto-update CHANGELOG.md [skip ci] ([`cafb672`](../../commit/cafb6722df9a7b3f7776583399c10eba7bddadfc))
 
@@ -1448,6 +1871,256 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 
 ### Features
+
+- Add structured JSON request logging with X-Request-ID correlation ([`03816bd`](../../commit/03816bd3337537f69f4371925b9029872e4a000a))
+
+Closes [#1309](../../issues/1309), Closes [#1310](../../issues/1310), Closes [#1311](../../issues/1311), Closes [#1312](../../issues/1312)
+
+
+- Add skip link, themed badges and reduced motion support ([`8ded9e4`](../../commit/8ded9e40184dbf5ebb28429505d2b3669e7f8094))
+
+- Add accessible focus management to dialogs ([`b3dcbb3`](../../commit/b3dcbb39effca6b3bc221615a0647a326c7fc157))
+
+- Add Dockerfile and Kubernetes Deployment for the oracle daemon ([#1360](../../issues/1360)) ([`b2c05bd`](../../commit/b2c05bd7652882e0cd21bc6e823529598994549c))
+
+Closes [#1360](../../issues/1360)
+
+
+- Add per-adapter timeouts, size caps, schema validation and metrics ([#1359](../../issues/1359)) ([`8368a2b`](../../commit/8368a2bf25070439e708e4dba29bdcc72db7cdec))
+
+Closes [#1359](../../issues/1359)
+
+
+- Add read-only live balance audit mode ([#1371](../../issues/1371)) ([`5514e05`](../../commit/5514e0573993a6c78ed71478e1376d1f8aa56d8a))
+
+- Add oracle dry-run mode safeguards ([#1362](../../issues/1362)) ([`051fe3f`](../../commit/051fe3fde4f903329a08a69b664c20de8d4520f9))
+
+Closes [#1362](../../issues/1362)
+
+
+- Add Kubernetes availability and network policies ([#1375](../../issues/1375)) ([`5f0cdee`](../../commit/5f0cdee234ba04eb96c946339f89643e5fdeaade))
+
+Closes [#1375](../../issues/1375)
+
+
+- Finalize uncontested outcomes and return submitter bond ([`55716bc`](../../commit/55716bca7d25b772ce32893b4a952b0d66597c35))
+
+submit_outcome now records a Submission (submitter, outcome, bond,
+  challenge deadline) and moves the market to Submitted instead of
+  resolving it immediately. The new permissionless finalize_outcome
+  resolves the market once the challenge window has passed and returns
+  the submitter's bond, emitting oracle_finalized. challenge_outcome is
+  only accepted while the window is open.
+
+  Also fix existing bond accounting: the challenger's bond was recorded
+  as 0 so expire_council_dispute never refunded it, and the submitter's
+  bond had no refund path. Both are now refunded on expiry.
+
+  The market crate did not compile on main; fix the unclosed
+  current_odds, a stray duplicate submit_outcome signature, the truncated
+  test module, String::to_bytes (absent in soroban-sdk 21), and an
+  unfunded-bettor test.
+
+  Refs [#1135](../../issues/1135)
+
+
+- Add isolated Kustomize overlays ([#1386](../../issues/1386)) ([`c9bb0e9`](../../commit/c9bb0e97b1c60470f85dcdd02692ffb359860e18))
+
+Closes [#1386](../../issues/1386)
+
+
+- Prune expired oracle replay nonces ([#1368](../../issues/1368)) ([`ed455d8`](../../commit/ed455d8c3d37a0f7b76012205ecbdc40f1881d45))
+
+Closes [#1368](../../issues/1368)
+
+
+- Harden shared PostgreSQL pool config ([#1367](../../issues/1367)) ([`bb963ce`](../../commit/bb963cefcee04e2d302b9c29f26ca1de70b007b5))
+
+Closes [#1367](../../issues/1367)
+
+
+- Reconcile Prometheus metric names between metrics.js ([`ea2bb8b`](../../commit/ea2bb8bd3184f9b310f61cfca87ff19bfb699629))
+
+- Add live market updates ([#1173](../../issues/1173)) ([`6963627`](../../commit/6963627805cdf873ecf50a70cb396d1abb45a589))
+
+- Add oracle status badges to market cards ([#1167](../../issues/1167)) ([`3e8bc2c`](../../commit/3e8bc2c7cfba0e6aa4b9facdd0d9fe7a85dba0d0))
+
+- [#1169](../../issues/1169) add challenge outcome modal with live countdown and optimistic update ([`498cdf1`](../../commit/498cdf1306473740bc030f207939bf10dab4a336))
+
+- [#1170](../../issues/1170) add public dispute detail page with bonds, votes and timeline ([`fc7132d`](../../commit/fc7132dd0527cfa80f29e63d6a54ca09a937818f))
+
+- [#1171](../../issues/1171) add Finalize Market action when challenge window expires ([`c9e94a7`](../../commit/c9e94a74e51702371edbfb862313644cefb1ff7b))
+
+- [#1172](../../issues/1172) add user profile bond escrow tracking section (escrowed, returned, slashed) ([`544a652`](../../commit/544a6523ad20f2b05c28c70be54af2f8081f5e1d))
+
+- Add multi-wallet Stellar connection support ([`63b2d7d`](../../commit/63b2d7d5ef387ebbd385ef2f98bedf4626c72ef8))
+
+- Add referral link generator with dynamic social share cards ([`f958641`](../../commit/f9586412f49d73f6ddf2dc21fd8439766c06ace8))
+
+- Add persistent light and dark theme toggle ([`021bd96`](../../commit/021bd968825621017dc0cc33bdeaf09854bc82f6))
+
+- Add interactive ROI and payout calculator to BetSlip ([`e993f59`](../../commit/e993f59cd9b3c44210f446a0145a0de4e40fa209))
+
+- Auto-finalize uncontested submissions ([`5663664`](../../commit/566366403829aca3e6073ffd25a714fa12372ede))
+
+Add a daemon worker, on its own one-minute loop, that calls
+  finalize_outcome for undisputed submissions past their challenge
+  deadline. Claims use an expiring lease so a crashed worker's market is
+  retried. Contract calls are serialized per worker key and no longer leak
+  the key through execFile error messages.
+
+  Refs [#1135](../../issues/1135)
+
+
+- Halt resolution on bond escrow invariant mismatch ([`bb8f046`](../../commit/bb8f04659e576b0177342dcacca3471893d040a3))
+
+Continuously compare recorded bonds with the escrow contract's XLM SAC
+  balance and check each bond is returned or slashed in full. A violation
+  trips a persistent circuit breaker, pages operations and blocks automated
+  outcome submission until an operator resets it.
+
+  Restore the dispute_bonds migration and queries, which were lost in a
+  merge, and add a circuit_breakers table.
+
+  Closes [#1134](../../issues/1134)
+
+
+- Escalate council voting inactivity to PagerDuty ([`dcd141b`](../../commit/dcd141bf4fd5dfd06d6de239b3b774fdd60ba782))
+
+Check active disputes hourly for council quorum and page the roster at
+  24h, 48h and 60h of the 72h voting period. Incidents resolve once quorum
+  is reached or the dispute closes; failed notifications are retried.
+
+  Add the package scripts and lockfile the oracle CI job already expects.
+
+  Closes [#1133](../../issues/1133)
+
+
+- Generate OpenAPI spec for all registered endpoints ([#1150](../../issues/1150)) ([`e2547b5`](../../commit/e2547b5ea7cbe9f4e590fd9526e742547d8f5e49))
+
+- Add Prometheus histograms and optional auth for /metrics ([#1152](../../issues/1152)) ([`782b563`](../../commit/782b5638634efcac43fcab1f61548c730506ff62))
+
+- Propagate X-Request-ID through HTTP, DB queries and logs ([#1151](../../issues/1151)) ([`6408f0f`](../../commit/6408f0fe8e6853b9c11bf9628f04d70e7fffc93f))
+
+- Enforce granular per-route rate limits ([#1149](../../issues/1149)) ([`0ba3b2c`](../../commit/0ba3b2cc6fe0493f390c41890b53d51caca44168))
+
+- Implement Redis cache invalidation triggered by BetPlaced events ([`099f131`](../../commit/099f131528151da20f4db249315ae581ba9311a0))
+
+Subscribe MarketCacheManager to Redis pub/sub channel stellar:events:mkt:bet.
+  On receiving a BetPlaced event, immediately purge the stale cache keys
+  market:\ and market:\:odds, then pre-warm the cache
+  with updated totals and odds included in the event payload.
+
+
+- Add council window expiry escape hatch with full bond refund ([`948d4aa`](../../commit/948d4aa2eb34add46fe164060de26ab3ce8294df))
+
+Add permissionless `expire_council_dispute` in `contracts/market/src/lib.rs` executable strictly after `council_deadline` to cancel a stalled disputed market and refund any escrowed dispute bond.
+
+  Closes [#1094](../../issues/1094), Closes [#1093](../../issues/1093)
+
+
+- Add Finalize Market button after uncontested challenge window ([`e4817d0`](../../commit/e4817d0d4837058093b3dfe9b6ce2a61258e1f8f))
+
+## Summary
+
+  Closes [#995](../../issues/995)
+
+  When a market’s challenge window ends with no challenge, the outcome is finalizable by any address — but users often miss that they can trigger finalization themselves. Markets were left sitting in a non-claimable state.
+
+  This adds a clear **Finalize Market** action on the market page so anyone can finalize once the challenge deadline has passed, unlock payouts, and move the UI into the claimable state.
+
+  ### What changed
+
+  - On the market page, when `oracle_state === 'submitted'` and the current time is past `challenge_deadline`, show a prominent **Finalize Market** button.
+  - Clicking the button calls `finalize_outcome` on Soroban.
+  - On success:
+    - Show a success/celebration toast
+    - Refresh the page (or update local state) so the market transitions into the claimable UI
+  - Button becomes available as soon as the challenge deadline has expired (no extra delay)
+
+  ### Acceptance criteria
+
+  - [x] Button is shown/enabled when the challenge window has passed uncontested
+  - [x] Finalization transaction is submitted via Soroban `finalize_outcome`
+  - [x] Success path shows feedback and refreshes so the market is claimable
+
+  ### How to test
+
+  1. Open a market in `oracle_state: submitted` with `challenge_deadline` in the past and no challenge.
+  2. Confirm the **Finalize Market** button is visible and enabled.
+  3. Click it, approve the wallet transaction, and verify:
+     - Success toast appears
+     - Page updates to the claimable/finalized state
+
+  ### Notes
+
+  - Finalization is permissionless after an uncontested challenge window, matching on-chain behavior.
+  - No change to challenge or dispute flows — only the post-deadline finalization path
+
+
+- Verify admin can add and remove council addresses ([`5672285`](../../commit/5672285f139a1facb37f7839a53ea16d10d31529))
+
+Define `DataKey::Council` and `Error::InvalidThreshold` for the on-chain council registry and add `test_admin_can_add_and_remove_council_members` in `contracts/explorer/src/lib.rs`.
+
+  Closes [#1092](../../issues/1092), Closes [#1091](../../issues/1091), Closes [#1090](../../issues/1090), Closes [#1089](../../issues/1089)
+
+
+- Add ETag and If-None-Match HTTP caching headers on market endpoints ([`8209fd8`](../../commit/8209fd85580ff60e4f0f90283a4dc93589d1761b))
+
+Add weak ETag + If-None-Match support and Cache-Control headers to the two
+  market read endpoints to eliminate redundant full-payload responses for
+  unchanged market data.
+
+
+- Add oracle submissions endpoints ([`b475534`](../../commit/b4755346ddf71de0ba7753d2179120626cb75d09))
+
+- Bridge SSE hub to Redis pub/sub market channel ([#1148](../../issues/1148)) ([`a52b7d1`](../../commit/a52b7d115dfa4da7be663665b88262416bf15377))
+
+Add marketPubSub adapter with injected Redis interface, reconnect re-subscribe and clean stop
+
+
+- Add SSE server for live market streaming ([#1147](../../issues/1147)) ([`9581cea`](../../commit/9581cea4e54fe51c9719965e813cb373ee4f7667))
+
+Add MarketHub and /stream/markets and /markets/:id/live SSE routes. WebSocket not included (no ws dependency)
+
+
+- Add stale-while-revalidate cache fallback ([#1146](../../issues/1146)) ([`485c3c8`](../../commit/485c3c8e55de6dcc72e2d2bbf4654bb90cf919f4))
+
+Add SwrCache with soft/hard TTL, in-memory LRU fallback and circuit-breaker style degradation on backend errors
+
+
+- Add single-flight cache coalescing ([#1145](../../issues/1145)) ([`bd21116`](../../commit/bd21116ed398622e38f375f25213789d68fe7814))
+
+Add SingleFlight and getOrLoad so concurrent cache misses share one loader call. Not yet wired into routes
+
+
+- Create resolution_audit_logs table ([#1160](../../issues/1160)) ([`a0925a5`](../../commit/a0925a53b247fe1c3c1e6b75927d4f0ab4f006d4))
+
+- Create council_votes table ([#1159](../../issues/1159)) ([`3979383`](../../commit/397938336ff48acfb39dc441c190e2c234cb4b49))
+
+- Add composite indexes on bets ([#1158](../../issues/1158)) ([`63dd56c`](../../commit/63dd56c1a1f7b05fbf73a3d1e5cdeda091dfbdfe))
+
+- Add migrate:status CLI to list applied and pending migrations ([#1157](../../issues/1157)) ([`6e5ccc4`](../../commit/6e5ccc41d91e7c96bec5ce97887d91d11912cddd))
+
+- Add bets archival policy, function and script ([#1163](../../issues/1163)) ([`f279880`](../../commit/f27988068e64efc8a073cdb5047d4a11d623790c))
+
+- Create dlq_events table ([#1161](../../issues/1161)) ([`80a41b9`](../../commit/80a41b9e99e3916da9a10fcbfd704f0547b6c7c7))
+
+- Add adapter freshness check, external API adapters, and resolution audit records (Closes [#1129](../../issues/1129), Closes [#1130](../../issues/1130), Closes [#1131](../../issues/1131), Closes [#1132](../../issues/1132)) ([`2f6a901`](../../commit/2f6a9016aeaa6e06c86752c6496144ead8d45587))
+
+- Build scheduler daemon, Redis event pub/sub, telemetry, and integration test (Closes [#1118](../../issues/1118), Closes [#1119](../../issues/1119), Closes [#1120](../../issues/1120), Closes [#1121](../../issues/1121)) ([`ad07123`](../../commit/ad071239866ca01dd8caca2971acb9f3ddfae569))
+
+- Implement multi-adapter consensus, auto-submission, auto-challenge, and batch upserts (Closes [#1117](../../issues/1117), Closes [#1122](../../issues/1122), Closes [#1123](../../issues/1123), Closes [#1124](../../issues/1124)) ([`f1f3e89`](../../commit/f1f3e89784988d1055eca7c52a99222ed8a26e5b))
+
+- Implement Prometheus metrics, RPC retry jitter, schema validation, and drift detector (Closes [#1113](../../issues/1113), Closes [#1114](../../issues/1114), Closes [#1115](../../issues/1115), Closes [#1116](../../issues/1116)) ([`33f57ca`](../../commit/33f57cafc0c94d323382da9ff23ccbb439066eed))
+
+- Implement DLQ retry worker, reorg detection, backfill runner, and advisory lock (Closes [#1109](../../issues/1109), Closes [#1110](../../issues/1110), Closes [#1111](../../issues/1111), Closes [#1112](../../issues/1112)) ([`65ad7b8`](../../commit/65ad7b8dda985958ef1361116ea8be0330e7a402))
+
+- Collapse event dispatchers into unified routing registry and wire handlers (Closes [#1105](../../issues/1105), Closes [#1106](../../issues/1106), Closes [#1107](../../issues/1107), Closes [#1108](../../issues/1108)) ([`769ebec`](../../commit/769ebec0b94e027bb9c930e016bf9d1bb7c067a1))
+
+- Add council events, bet limits, sybil resistance, and token burn (Closes [#1101](../../issues/1101), Closes [#1102](../../issues/1102), Closes [#1103](../../issues/1103), Closes [#1104](../../issues/1104)) ([`fa3f82b`](../../commit/fa3f82b01d0ebe874f1222925ab69300d776f930))
+
+- Add migration linter and CI workflow ([#1156](../../issues/1156)) ([`41b61ba`](../../commit/41b61ba5bf50cca6d35e2f84b581e66acbc7eb08))
 
 - Zod event validation with DLQ and single-writer advisory lock ([`8f03bea`](../../commit/8f03beab87b4bf52c9ab763d79ce0704762583bd))
 
@@ -2045,6 +2718,16 @@ Closes [#3](../../issues/3) — Parse ScVal Types to Native JavaScript Types
 
 ### Miscellaneous
 
+- Add dashboard JSON validation ([#1390](../../issues/1390)) ([`fde28b9`](../../commit/fde28b9d55465c0d2fa8e00b81745dffb8a96d7d))
+
+Closes [#1390](../../issues/1390)
+
+
+- Align Stellar SDK versions ([#1382](../../issues/1382)) ([`9da7ff6`](../../commit/9da7ff6adb53216e0028f7c192f0a3ced7f2e284))
+
+Closes [#1382](../../issues/1382)
+
+
 - Finalize issue [#752](../../issues/752)-[#755](../../issues/755) fix tracking ([`02d8e36`](../../commit/02d8e36ab30abe8437a82e9815e39f02056d1938))
 
 - Resolve maintenance issues 372 through 375 ([`bba5bb7`](../../commit/bba5bb70d9af7c6d34d3ea26cd144952dcd01a2f))
@@ -2067,6 +2750,38 @@ Closes [#3](../../issues/3) — Parse ScVal Types to Native JavaScript Types
 
 ### Performance
 
+- Add response compression eligibility and body cap helper ([`b3a7de7`](../../commit/b3a7de7a18739345b30abec5d08823c545e46ba4))
+
+Closes [#1303](../../issues/1303), Closes [#1305](../../issues/1305), Closes [#1306](../../issues/1306), Closes [#1307](../../issues/1307)
+
+
+- Add chunked ledger range fetching and SIGINT checkpoint flush to backfill.js ([`8425c98`](../../commit/8425c9861a2de10ef7d992c5b5ef0468bdb84200))
+
+- Add indexer/src/backfill.js with batched getEvents fetching:
+    - parseBackfillArgs: --from-ledger, --to-ledger, --batch-size (default 100),
+      --rps (default 10, 0=unlimited), --contract-id optional filter
+    - createRateLimiter: interval-based throttle between RPC calls
+    - fetchAndPersistBatch: one getEvents call per batch with cursor pagination,
+      skips events beyond batchEnd, accepts upsertEvent override for testability
+    - runBackfill: resumes from persisted checkpoint (checkpoint+1) on re-run,
+      installs SIGINT/SIGTERM handlers that break after current batch and exit 0,
+      flushes setBackfillCheckpoint after every committed batch
+
+  - Add db.getBackfillCheckpoint() and db.setBackfillCheckpoint(ledger) to
+    indexer/src/db.js using indexer_state key 'backfill_checkpoint'
+
+  - Add 'backfill' npm script to indexer/package.json
+
+  - Add indexer/test/backfill.test.js: 27 tests covering all acceptance criteria
+    (batched RPC calls, checkpoint resume without duplicates, per-batch flush)
+
+
+- Add LRU eviction bounds and hit/miss metrics to abiCache.js and sep41Metadata.js ([`d5032a1`](../../commit/d5032a12fa9face52cc99e0ff96f4567fb38bba2))
+
+- Paginate market bettor queries ([`7845253`](../../commit/7845253eef0994772817d3c9123a54c728df99b8))
+
+- Add mv_leaderboard_ranks materialized view and refresh ([#1164](../../issues/1164)) ([`fee4ec7`](../../commit/fee4ec7958a1dff4cdc500acf1130554184ae2e2))
+
 - Configure connection pool sizing, idle timeouts, and connection recycling ([#989](../../issues/989)) ([`0a5a368`](../../commit/0a5a36859d6446ff8abc9de0dcfe839144096173))
 
 - Eliminate polling latency with push-based market streaming ([`98e9a8e`](../../commit/98e9a8e3f5a7f18333f445c12b1e8bca01301281))
@@ -2079,10 +2794,53 @@ Closes [#988](../../issues/988)
 
 ### Refactoring
 
+- Pluggable adapters with built-in rate limiting ([`fc02119`](../../commit/fc021195f570a744b26896d26daaad73a7798cac))
+
+Add BaseAdapter (token bucket, timeouts, bounded retries) and an
+  AdapterRegistry resolving adapters by market slug, then category.
+  Convert Binance, CoinMarketCap and TheOddsAPI, and wrap the politics and
+  science/weather sources in the same interface. Reject null prices,
+  non-numeric thresholds and tied scores that previously resolved wrongly.
+
+  Add the package scripts and lockfile the oracle CI job expects, and the
+  market columns the daemon queries.
+
+  Closes [#1136](../../issues/1136)
+
+
+- Configure oracle bond parameters ([`e53a56d`](../../commit/e53a56d79981152494f5bcc1f248ece5492078a3))
+
 - Add reusable BaseDataProviderClient with rate-limiting and retries ([`4c9413a`](../../commit/4c9413af2b8bb2212ba87c308d74b1bee2ac6123))
 
 
 ### Testing
+
+- Consolidate lifecycle test location ([#1392](../../issues/1392)) ([`7e9942a`](../../commit/7e9942a6e276f302b03a328dc889ab9a4b40143f))
+
+Closes [#1392](../../issues/1392)
+
+
+- Expand staging smoke coverage ([#1384](../../issues/1384)) ([`faaee9f`](../../commit/faaee9f935fdfe9f8adeaa8a98c74674ae2c8da6))
+
+Closes [#1384](../../issues/1384)
+
+
+- Cover provider outages and schema breaks ([`e039c96`](../../commit/e039c960cf38fff695cf830cef13d3c3e013231d))
+
+Drive the real poll loop through nock-simulated HTTP 500s, resets,
+  timeouts, truncated bodies, invalid JSON and missing or malformed
+  fields, asserting failures are logged, nothing is submitted, and other
+  markets still resolve. Isolate per-market errors in pollOnce.
+
+  Closes [#1137](../../issues/1137)
+
+
+- Add API integration tests for pagination, filtering and errors ([#1154](../../issues/1154)) ([`8720fe8`](../../commit/8720fe8c8924c091cb9e3ee544d8f2f0094da5e5))
+
+- Cover migration rollback/idempotency ([`407ce84`](../../commit/407ce844094bf26185e9eb3b16460234f17ef898))
+
+Add PostgreSQL integration coverage for migration rollback, replay, and schema objects.
+
 
 - Assert delegated token descriptions ([`cedb970`](../../commit/cedb9704377eb6d7c3f5d04def9f9e89736912d7))
 
@@ -2124,6 +2882,265 @@ Add a tests/integration/ directory with stub tests that document the
 
 
 
+### Build
+
+- Bump @stellar/stellar-sdk from 12.3.0 to 17.5.0 in /oracle ([`6f9e136`](../../commit/6f9e13661e5003c3c189baa3a722ea18ebafb2c7))
+
+Bumps [@stellar/stellar-sdk](https://github.com/stellar/js-stellar-sdk) from 12.3.0 to 17.5.0.
+  - [Release notes](https://github.com/stellar/js-stellar-sdk/releases)
+  - [Changelog](https://github.com/stellar/js-stellar-sdk/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/stellar/js-stellar-sdk/compare/v12.3.0...v17.5.0)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@stellar/stellar-sdk"
+    dependency-version: 17.4.0
+    dependency-type: direct:production
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump pg and @types/pg in /oracle ([`c803328`](../../commit/c80332816b0d3cacc2556dae37ad5554cae1725a))
+
+Bumps [pg](https://github.com/brianc/node-postgres/tree/HEAD/packages/pg) and [@types/pg](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/pg). These dependencies needed to be updated together.
+
+  Updates `pg` from 8.12.0 to 8.23.1
+  - [Changelog](https://github.com/brianc/node-postgres/blob/master/CHANGELOG.md)
+  - [Commits](https://github.com/brianc/node-postgres/commits/pg@8.23.1/packages/pg)
+
+  Updates `@types/pg` from 8.11.10 to 8.23.1
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/pg)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@types/pg"
+    dependency-version: 8.23.1
+    dependency-type: direct:development
+    update-type: version-update:semver-minor
+  - dependency-name: pg
+    dependency-version: 8.23.1
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+  ...
+
+
+- Bump express from 4.19.2 to 5.3.0 in /indexer ([`09fa3b5`](../../commit/09fa3b5640beedbc51b8b4add3600a699ee1f5e6))
+
+Bumps [express](https://github.com/expressjs/express) from 4.19.2 to 5.3.0.
+  - [Release notes](https://github.com/expressjs/express/releases)
+  - [Changelog](https://github.com/expressjs/express/blob/master/History.md)
+  - [Commits](https://github.com/expressjs/express/compare/4.19.2...v5.3.0)
+
+  ---
+  updated-dependencies:
+  - dependency-name: express
+    dependency-version: 5.3.0
+    dependency-type: direct:production
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump nock from 14.0.10 to 15.0.7 in /oracle ([`b480e4b`](../../commit/b480e4b84652a4f2170eb2294fbe4c12039fed8b))
+
+Bumps [nock](https://github.com/nock/nock) from 14.0.10 to 15.0.7.
+  - [Release notes](https://github.com/nock/nock/releases)
+  - [Changelog](https://github.com/nock/nock/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/nock/nock/compare/v14.0.10...v15.0.7)
+
+  ---
+  updated-dependencies:
+  - dependency-name: nock
+    dependency-version: 15.0.7
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump prettier from 3.3.3 to 3.10.3 in /indexer ([`d5edeaa`](../../commit/d5edeaa34e15e6b4065c5e1db299ff0de5ea9cc2))
+
+Bumps [prettier](https://github.com/prettier/prettier) from 3.3.3 to 3.10.3.
+  - [Release notes](https://github.com/prettier/prettier/releases)
+  - [Changelog](https://github.com/prettier/prettier/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/prettier/prettier/compare/3.3.3...3.10.3)
+
+  ---
+  updated-dependencies:
+  - dependency-name: prettier
+    dependency-version: 3.10.1
+    dependency-type: direct:development
+    update-type: version-update:semver-minor
+  ...
+
+
+- Bump express-rate-limit from 7.4.0 to 8.7.5 in /indexer ([`8aec9ab`](../../commit/8aec9abab5b4ab2cb6f7e562c9bd98c57b6afb38))
+
+Bumps [express-rate-limit](https://github.com/express-rate-limit/express-rate-limit) from 7.4.0 to 8.7.5.
+  - [Release notes](https://github.com/express-rate-limit/express-rate-limit/releases)
+  - [Commits](https://github.com/express-rate-limit/express-rate-limit/compare/v7.4.0...v8.7.5)
+
+  ---
+  updated-dependencies:
+  - dependency-name: express-rate-limit
+    dependency-version: 8.7.5
+    dependency-type: direct:production
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump tsx from 4.19.2 to 4.23.15 in /oracle ([`ea220a6`](../../commit/ea220a610116b50fa36a075450b5b7c53d3c7d04))
+
+Bumps [tsx](https://github.com/privatenumber/tsx) from 4.19.2 to 4.23.15.
+  - [Release notes](https://github.com/privatenumber/tsx/releases)
+  - [Changelog](https://github.com/privatenumber/tsx/blob/master/release.config.cjs)
+  - [Commits](https://github.com/privatenumber/tsx/compare/v4.19.2...v4.23.15)
+
+  ---
+  updated-dependencies:
+  - dependency-name: tsx
+    dependency-version: 4.23.15
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+  ...
+
+
+- Bump @eslint/js from 9.9.0 to 10.0.1 in /indexer ([`acc4ca9`](../../commit/acc4ca9c5a787ece7ecb745e890bea3fcdbfc0f0))
+
+Bumps [@eslint/js](https://github.com/eslint/eslint/tree/HEAD/packages/js) from 9.9.0 to 10.0.1.
+  - [Release notes](https://github.com/eslint/eslint/releases)
+  - [Commits](https://github.com/eslint/eslint/commits/v10.0.1/packages/js)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@eslint/js"
+    dependency-version: 10.0.1
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump lru-cache from 11.5.3 to 11.5.4 in /indexer ([`91c6464`](../../commit/91c64648491baf2cae68522112e6d136c7fed0e1))
+
+Bumps [lru-cache](https://github.com/isaacs/node-lru-cache) from 11.5.3 to 11.5.4.
+  - [Release notes](https://github.com/isaacs/node-lru-cache/releases)
+  - [Changelog](https://github.com/isaacs/node-lru-cache/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/isaacs/node-lru-cache/compare/v11.5.3...v11.5.4)
+
+  ---
+  updated-dependencies:
+  - dependency-name: lru-cache
+    dependency-version: 11.5.4
+    dependency-type: direct:production
+    update-type: version-update:semver-patch
+  ...
+
+
+- Bump @types/node from 20.16.11 to 26.6.11 in /oracle ([`635e92b`](../../commit/635e92bd1ff834d5c588364ddd896cee83c9ab12))
+
+Bumps [@types/node](https://github.com/DefinitelyTyped/DefinitelyTyped/tree/HEAD/types/node) from 20.16.11 to 26.6.11.
+  - [Release notes](https://github.com/DefinitelyTyped/DefinitelyTyped/releases)
+  - [Commits](https://github.com/DefinitelyTyped/DefinitelyTyped/commits/HEAD/types/node)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@types/node"
+    dependency-version: 26.6.11
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump eslint from 9.9.0 to 10.15.0 in /indexer ([`a3de221`](../../commit/a3de221928d8280f0f4fabce59bdef9072ca01a4))
+
+Bumps [eslint](https://github.com/eslint/eslint) from 9.9.0 to 10.15.0.
+  - [Release notes](https://github.com/eslint/eslint/releases)
+  - [Commits](https://github.com/eslint/eslint/compare/v9.9.0...v10.15.0)
+
+  ---
+  updated-dependencies:
+  - dependency-name: eslint
+    dependency-version: 10.15.0
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump @stellar/stellar-sdk from 12.3.0 to 17.4.0 in /indexer ([`ec89a6a`](../../commit/ec89a6a95c4b4c5d28321ff742ccf36a6542ad91))
+
+Bumps [@stellar/stellar-sdk](https://github.com/stellar/js-stellar-sdk) from 12.3.0 to 17.4.0.
+  - [Release notes](https://github.com/stellar/js-stellar-sdk/releases)
+  - [Changelog](https://github.com/stellar/js-stellar-sdk/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/stellar/js-stellar-sdk/compare/v12.3.0...v17.4.0)
+
+  ---
+  updated-dependencies:
+  - dependency-name: "@stellar/stellar-sdk"
+    dependency-version: 17.4.0
+    dependency-type: direct:production
+    update-type: version-update:semver-major
+  ...
+
+
+- Bump pg from 8.12.0 to 8.23.1 in /indexer ([`a630165`](../../commit/a630165345d6b7cd8c55f1633ed0ce24b80c61d1))
+
+Bumps [pg](https://github.com/brianc/node-postgres/tree/HEAD/packages/pg) from 8.12.0 to 8.23.1.
+  - [Changelog](https://github.com/brianc/node-postgres/blob/master/CHANGELOG.md)
+  - [Commits](https://github.com/brianc/node-postgres/commits/pg@8.23.1/packages/pg)
+
+  ---
+  updated-dependencies:
+  - dependency-name: pg
+    dependency-version: 8.23.1
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+  ...
+
+
+- Bump globals from 15.9.0 to 17.14.0 in /indexer ([`79b01e0`](../../commit/79b01e0277334c6f7e2b70addbde760891af6734))
+
+Bumps [globals](https://github.com/sindresorhus/globals) from 15.9.0 to 17.14.0.
+  - [Release notes](https://github.com/sindresorhus/globals/releases)
+  - [Commits](https://github.com/sindresorhus/globals/compare/v15.9.0...v17.14.0)
+
+  ---
+  updated-dependencies:
+  - dependency-name: globals
+    dependency-version: 17.14.0
+    dependency-type: direct:development
+    update-type: version-update:semver-major
+  ...
+
+
+- Update soroban-sdk requirement in /contracts/explorer ([`9ba9db7`](../../commit/9ba9db70d55175862fa92772943b0a8d296b2410))
+
+Updates the requirements on [soroban-sdk](https://github.com/stellar/rs-soroban-sdk) to permit the latest version.
+  - [Release notes](https://github.com/stellar/rs-soroban-sdk/releases)
+  - [Commits](https://github.com/stellar/rs-soroban-sdk/compare/v21.7.7...v29.0.1)
+
+  ---
+  updated-dependencies:
+  - dependency-name: soroban-sdk
+    dependency-version: 29.0.1
+    dependency-type: direct:production
+  ...
+
+
+- Bump lru-cache from 11.0.2 to 11.5.3 in /indexer ([`2fa42c0`](../../commit/2fa42c06299cced8f963526102a74712044ed7fd))
+
+Bumps [lru-cache](https://github.com/isaacs/node-lru-cache) from 11.0.2 to 11.5.3.
+  - [Changelog](https://github.com/isaacs/node-lru-cache/blob/main/CHANGELOG.md)
+  - [Commits](https://github.com/isaacs/node-lru-cache/compare/v11.0.2...v11.5.3)
+
+  ---
+  updated-dependencies:
+  - dependency-name: lru-cache
+    dependency-version: 11.5.3
+    dependency-type: direct:production
+    update-type: version-update:semver-minor
+  ...
+
+
+
 ### Contracts/explorer
 
 - Enforce MAX_DESCRIPTION_LEN in submit_event ([`fa73dd0`](../../commit/fa73dd0aa7215a5fa8db77b0ee56909b6f076555))
@@ -2162,6 +3179,69 @@ Add a tests/integration/ directory with stub tests that document the
 
 ### Security
 
+- Block wildcard credential reflection and escape CORS regex ([`f7995c2`](../../commit/f7995c23bb5d59ccf61a9fc2ed981f4c9d3c0f03))
+
+Closes [#1296](../../issues/1296), Closes [#1297](../../issues/1297), Closes [#1298](../../issues/1298), Closes [#1299](../../issues/1299)
+
+
+- Add deployment SBOM and provenance ([#1393](../../issues/1393)) ([`90d2fe7`](../../commit/90d2fe71320e6fedfc85b995f583b660bdd7f278))
+
+Closes [#1393](../../issues/1393)
+
+
+- Audit and harden remediation scripts under scripts/remediation/ ([`329de1c`](../../commit/329de1ccaa0dc51fdfb571e0e82cbfc780847358))
+
+Add four hardened operational scripts with --dry-run, Mainnet guard, structured
+  audit logging, and strict input validation. All four pass shellcheck 0.10.0
+  with zero warnings.
+
+  scripts/remediation/rebuild_leaderboard.sh
+    - Refreshes the leaderboard materialized view via REFRESH MATERIALIZED VIEW
+      CONCURRENTLY.
+    - Validates DATABASE_URL is set before touching the database.
+    - Mainnet guard: exits with an error when NETWORK_PASSPHRASE matches the
+      public-network passphrase unless --confirm-mainnet is passed.
+    - --dry-run prints the SQL that would run without executing psql.
+    - Structured audit lines written to stdout and optionally to $AUDIT_LOG.
+
+  scripts/remediation/resolve_stuck_market.sh
+    - Manually resolves a stuck prediction market to yes / no / void.
+    - --market-id validated against ^[A-Za-z0-9_-]+$ before interpolation into
+      SQL to prevent injection (psql parameterised queries cannot be used from
+      shell; both values also pass a strict allow-list check).
+    - --outcome validated to exactly one of: yes, no, void.
+    - Same Mainnet guard, --dry-run, and audit pattern.
+
+  scripts/remediation/restart_indexer.sh
+    - Issues kubectl rollout restart deployment/pero-indexer then waits for
+      the rollout to succeed within a 120 s timeout.
+    - --namespace validated against RFC 1123 label rules.
+    - Mainnet detected via NETWORK_PASSPHRASE or a kube-context name that
+      contains 'prod' or 'mainnet' (case-insensitive).
+    - --dry-run prints both kubectl commands without running them.
+    - Gracefully skips the kubectl availability check when in --dry-run mode.
+
+  scripts/remediation/switch_rpc_provider.sh
+    - Patches the SOROBAN_RPC_URL key in the pero-config ConfigMap, then
+      restarts the indexer deployment so it picks up the new endpoint.
+    - --rpc-url validated to start with https:// or http://.
+    - Three-step execution: patch ConfigMap → rollout restart → wait for
+      healthy rollout; each step records its own audit entry on failure.
+    - Same Mainnet, namespace, and --dry-run guards as the other scripts.
+
+  Common patterns across all four scripts:
+    - set -euo pipefail at top of every script.
+    - log() helper emits ISO-8601 timestamps and optionally appends to $AUDIT_LOG.
+    - audit() records operator (id -un), action, and status on start,
+      success, failure, and dry-run-complete.
+    - --help prints structured usage text to stdout and exits 0.
+    - Unknown arguments exit 1 with a 'use --help' message.
+
+  Closes [#1394](../../issues/1394)
+
+
+- Implement circuit breaker, hot-wallet monitoring, signatures, and auth hardening (Closes [#1125](../../issues/1125), Closes [#1126](../../issues/1126), Closes [#1127](../../issues/1127), Closes [#1128](../../issues/1128)) ([`b23878c`](../../commit/b23878c288437955841523b1ffce7e9a5ea16766))
+
 - Add input sanitization and length limits on market fields ([#1031](../../issues/1031)) ([`2e08a8a`](../../commit/2e08a8a0490b6f195126cac09f532324cd2e9226))
 
 - Conduct formal invariant audit for contract balance vs betting pool and fees ([#1029](../../issues/1029)) ([`9fa74ba`](../../commit/9fa74ba8e5deaf5a707e5604fc91422f18096579))
@@ -2174,6 +3254,12 @@ Add a tests/integration/ directory with stub tests that document the
 
 
 ### Simple
+
+- Batch fix 4 issues ([`a77c28d`](../../commit/a77c28d1f72875396d5aa7eaab07a8ec3d33ad33))
+
+- Batch fix 3 issues ([`56b9c14`](../../commit/56b9c14da5ba4eda35acbc4fd687ede84a726c14))
+
+- Batch fix 4 issues ([`b105bd0`](../../commit/b105bd0f4acb84011d9a34d5e4133e1bb4919b30))
 
 - Batch fix 2 issues ([`390edc7`](../../commit/390edc779477f721026317308d512239d695f4bc))
 

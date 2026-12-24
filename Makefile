@@ -5,13 +5,13 @@ export EXPLORER_CONTRACT_ID
 
 # ── Contract ──────────────────────────────────────────────────────────────────
 build:
-	cargo build --release --target wasm32-unknown-unknown \
-	  -p soroban-explorer-contract
-	wasm-opt -Oz target/wasm32-unknown-unknown/release/soroban_explorer_contract.wasm \
-	  -o target/wasm32-unknown-unknown/release/soroban_explorer_contract.optimized.wasm
+	cargo build --workspace --release --target wasm32-unknown-unknown
+	@for wasm in target/wasm32-unknown-unknown/release/*.wasm; do \
+	  wasm-opt -Oz "$$wasm" -o "$${wasm%.wasm}.optimized.wasm"; \
+	done
 
 test:
-	cargo test -p soroban-explorer-contract
+	cargo test --workspace
 
 optimize:
 	stellar contract optimize \
@@ -58,7 +58,13 @@ frontend-build:
 	cd frontend && npm run build
 
 # ── All ───────────────────────────────────────────────────────────────────────
-install: indexer-install frontend-install
+install: indexer-install frontend-install oracle-install status-page-install
+
+oracle-install:
+	cd oracle && npm install
+
+status-page-install:
+	cd backend/status-page && npm install
 
 db:
 	docker compose up -d db
@@ -83,14 +89,17 @@ API_BASE_URL ?= http://localhost:3001
 
 seed-testnet:
 	@echo "Registering StellarSwap ABI..."
-	curl -sf -X POST $(API_BASE_URL)/api/contracts \
-	  -H "Content-Type: application/json" \
+	curl -sf -X POST $(API_BASE_URL)/api/v1/contracts \
+	  -H "Content-Type: application/json" $(if $(API_ADMIN_KEY),-H "Authorization: Bearer $(API_ADMIN_KEY)") \
 	  -d @indexer/fixtures/stellarswap-abi.json
 	@echo ""
 	@echo "Registering Blend ABI..."
-	curl -sf -X POST $(API_BASE_URL)/api/contracts \
-	  -H "Content-Type: application/json" \
+	curl -sf -X POST $(API_BASE_URL)/api/v1/contracts \
+	  -H "Content-Type: application/json" $(if $(API_ADMIN_KEY),-H "Authorization: Bearer $(API_ADMIN_KEY)") \
 	  -d @indexer/fixtures/blend-abi.json
+	curl -sf -X POST $(API_BASE_URL)/api/v1/contracts \
+	  -H "Content-Type: application/json" $(if $(API_ADMIN_KEY),-H "Authorization: Bearer $(API_ADMIN_KEY)") \
+	  -d @indexer/fixtures/phoenix-abi.json
 	@echo ""
 	@echo "Testnet ABIs registered."
 
@@ -138,8 +147,9 @@ e2e-deploy: build
 e2e-test:
 	cd $(E2E_DIR) && npx playwright test
 
-e2e: e2e-setup e2e-build e2e-up e2e-deploy e2e-test
-	$(MAKE) e2e-down
+e2e: e2e-setup
+	@set -e; trap '$(MAKE) e2e-down' EXIT; \
+	  $(MAKE) e2e-build; $(MAKE) e2e-up; $(MAKE) e2e-deploy; $(MAKE) e2e-test
 
 e2e-ci:
 	$(MAKE) e2e-setup

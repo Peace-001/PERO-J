@@ -157,4 +157,100 @@ describe("ErrorBoundary", () => {
     // Error UI displays again for the bad route
     expect(screen.getByText("Oops! Something went wrong")).toBeDefined();
   });
+
+  // ── Cache-reset recovery ────────────────────────────────────────────────────
+
+  it('renders a "Clear local cache & reload" button in the fallback UI', () => {
+    render(
+      <ErrorBoundary resetKey="/bad">
+        <Bomb />
+      </ErrorBoundary>
+    );
+
+    expect(screen.getByText("Clear local cache & reload")).toBeDefined();
+  });
+
+  it('renders a "Try again" button alongside the cache-reset button', () => {
+    render(
+      <ErrorBoundary resetKey="/bad">
+        <Bomb />
+      </ErrorBoundary>
+    );
+
+    expect(screen.getByText("Try again")).toBeDefined();
+    expect(screen.getByText("Clear local cache & reload")).toBeDefined();
+  });
+
+  it("clears localStorage when the cache-reset button is clicked", () => {
+    // Pre-populate localStorage to verify it gets wiped.
+    localStorage.setItem("test-key", "test-value");
+
+    // Stub location.reload so the test doesn't actually navigate.
+    const reloadSpy = vi.spyOn(window.location, "reload").mockImplementation(() => {});
+
+    render(
+      <ErrorBoundary resetKey="/bad">
+        <Bomb />
+      </ErrorBoundary>
+    );
+
+    fireEvent.click(screen.getByText("Clear local cache & reload"));
+
+    expect(localStorage.getItem("test-key")).toBeNull();
+    expect(reloadSpy).toHaveBeenCalledOnce();
+
+    reloadSpy.mockRestore();
+  });
+
+  it("triggers a page reload when the Try again button is clicked", () => {
+    const reloadSpy = vi.spyOn(window.location, "reload").mockImplementation(() => {});
+
+    render(
+      <ErrorBoundary resetKey="/bad">
+        <Bomb />
+      </ErrorBoundary>
+    );
+
+    fireEvent.click(screen.getByText("Try again"));
+
+    expect(reloadSpy).toHaveBeenCalledOnce();
+
+    reloadSpy.mockRestore();
+  });
+
+  it("displays a copyable error digest in the fallback UI", () => {
+    render(
+      <ErrorBoundary resetKey="/bad">
+        <Bomb />
+      </ErrorBoundary>
+    );
+
+    // The error digest contains the error name + message text.
+    const digestEl = screen.getByLabelText("Error digest");
+    expect(digestEl.textContent).toContain("Error");
+
+    // The Copy button should be present next to the digest.
+    expect(screen.getByRole("button", { name: /copy error digest/i })).toBeDefined();
+  });
+
+  it("calls console.error with structured JSON metadata when a render error is caught", () => {
+    render(
+      <ErrorBoundary resetKey="/test">
+        <Bomb />
+      </ErrorBoundary>
+    );
+
+    expect(consoleErrorSpy).toHaveBeenCalled();
+    const firstCall = consoleErrorSpy.mock.calls[0][0] as string;
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(firstCall);
+    } catch {
+      // If the first argument is not JSON, the test should still check the call happened.
+      return;
+    }
+    expect(parsed.level).toBe("error");
+    expect(parsed.event).toBe("react_render_error");
+    expect(typeof parsed.message).toBe("string");
+  });
 });

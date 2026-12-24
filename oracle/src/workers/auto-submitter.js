@@ -1,23 +1,22 @@
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { adapters, categoryAdapters } from "../adapters.js";
-
-const execFileAsync = promisify(execFile);
+import { registry } from "../adapters/index.js";
+import { challengeWindowSeconds } from "../challenge-window.js";
+import { invokeMarketContract } from "../market-contract.js";
 
 /**
- * Query every adapter mapped to the market's category and require unanimous
+ * Query every adapter the registry maps to the market and require unanimous
  * agreement. Any adapter failure or disagreement throws, aborting submission.
  *
- * @param {{ category: string, params: object }} market
- * @param {typeof adapters} [impl]
+ * @param {{ id: string, slug?: string, category?: string, params: object }} market
+ * @param {{ resolve: Function }} [adapters]
  * @returns {Promise<boolean>}
  */
-export async function determineOutcome(market, impl = adapters) {
-  const names = categoryAdapters[market.category];
-  if (!names) {
-    throw new Error(`no adapters configured for category "${market.category}"`);
+export async function determineOutcome(market, adapters = registry) {
+  const outcomes = await Promise.all(
+    adapters.resolve(market).map((adapter) => adapter.resolve(market.params)),
+  );
+  if (outcomes.some((outcome) => typeof outcome !== "boolean")) {
+    throw new Error(`adapter returned a non-boolean outcome for market ${market.id}`);
   }
-  const outcomes = await Promise.all(names.map((n) => impl[n](market.params)));
   if (new Set(outcomes).size !== 1) {
     throw new Error(
       `adapters disagree for market ${market.id}: ${outcomes.join(",")}`,
@@ -34,26 +33,11 @@ export async function determineOutcome(market, impl = adapters) {
  * @param {boolean} outcome
  */
 export async function submitOutcomeOnChain(marketId, outcome) {
-  await execFileAsync("soroban", [
-    "contract",
-    "invoke",
-    "--id",
-    process.env.PERO_MARKET_CONTRACT_ID,
-    "--source",
-    process.env.ORACLE_HOT_WALLET_SECRET,
-    "--rpc-url",
-    process.env.SOROBAN_RPC_URL || "https://soroban-testnet.stellar.org",
-    "--network-passphrase",
-    process.env.NETWORK_PASSPHRASE || "Test SDF Network ; September 2015",
-    "--",
-    "submit_outcome",
-    "--market_id",
-    marketId,
-    "--outcome",
-    String(outcome),
-    "--bond",
-    String(process.env.ORACLE_BOND_AMOUNT),
-  ]);
+  await invokeMarketContract("submit_outcome", {
+    market_id: marketId,
+    outcome: String(outcome),
+    bond: String(process.env.ORACLE_BOND_AMOUNT),
+  });
 }
 
 /**
@@ -62,13 +46,14 @@ export async function submitOutcomeOnChain(marketId, outcome) {
  * next poll; nothing is submitted when external data cannot be fetched.
  *
  * @param {{ query: Function }} db
- * @param {{ id: string, category: string, params: object }} market
- * @param {{ determine?: Function, submit?: Function }} [deps]
+ * @param {{ id: string, slug?: string, category?: string, params: object }} market
+ * @param {{ determine?: Function, submit?: Function, canResolve?: () => Promise<boolean> }} [deps]
  * @returns {Promise<boolean>} true when an outcome was submitted
  */
 export async function submitExpiredMarket(db, market, deps = {}) {
   const determine = deps.determine ?? determineOutcome;
   const submit = deps.submit ?? submitOutcomeOnChain;
+  const canResolve = deps.canResolve ?? (async () => true);
 
   const claim = await db.query(
     "UPDATE markets SET status = 'submitting' WHERE id = $1 AND status = 'open' RETURNING id",
@@ -80,10 +65,20 @@ export async function submitExpiredMarket(db, market, deps = {}) {
 
   try {
     const outcome = await determine(market);
+    // Re-checked here because fetching the outcome can take several seconds.
+    if (!(await canResolve())) {
+      throw new Error("automated resolution halted by bond escrow audit");
+    }
+    if (process.env.ORACLE_DRY_RUN === "true") {
+      console.info(JSON.stringify({ event: "oracle_dry_run", dry_run: true, market_id: market.id, outcome }));
+      await db.query("UPDATE markets SET status = 'open' WHERE id = $1", [market.id]);
+      return false;
+    }
     await submit(market.id, outcome);
-    await db.query("UPDATE markets SET status = 'submitted' WHERE id = $1", [
-      market.id,
-    ]);
+    await db.query(
+      "UPDATE markets SET status = 'submitted', challenge_deadline = NOW() + make_interval(secs => $2) WHERE id = $1",
+      [market.id, challengeWindowSeconds()],
+    );
     return true;
   } catch (err) {
     await db.query("UPDATE markets SET status = 'open' WHERE id = $1", [

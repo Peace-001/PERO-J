@@ -15,6 +15,7 @@ services:
       - --web.enable-lifecycle
     volumes:
       - ./infra/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infra/monitoring/alerts:/etc/prometheus/alerts:ro
       - prometheus-data:/prometheus
     ports:
       - "9090:9090"

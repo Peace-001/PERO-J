@@ -55,7 +55,7 @@ export async function retryDlqBatch(
       const delayMs = BASE_BACKOFF_MS * 2 ** row.retry_count;
       await db.query(
         `UPDATE dlq_events
-            SET retry_count = $2, error = $3, stack = $4,
+            SET retry_count = $2, error_message = $3, stack = $4,
                 next_retry_at = NOW() + ($5 * INTERVAL '1 millisecond')
           WHERE id = $1`,
         [row.id, retries, err.message, err.stack ?? null, delayMs],
@@ -79,20 +79,31 @@ export async function retryDlqBatch(
 }
 
 /**
- * Start the periodic DLQ retry task. Returns a function that stops it.
+ * Start the periodic DLQ retry task. Returns a function that stops it and
+ * resolves once any in-flight retry batch has settled, so graceful shutdown
+ * can await it before closing the DB pool.
  *
  * @param {{ query: Function }} db
  * @param {(payload: object) => Promise<void>} dispatch
  * @param {{ intervalMs?: number, maxRetries?: number }} [opts]
- * @returns {() => void}
+ * @returns {() => Promise<void>}
  */
 export function startDlqRetryWorker(db, dispatch, opts = {}) {
   const intervalMs = opts.intervalMs ?? DEFAULT_INTERVAL_MS;
+  let inFlight = null;
   const timer = setInterval(() => {
-    retryDlqBatch(db, dispatch, opts.maxRetries).catch((err) =>
-      console.error('[dlq] retry batch failed:', err.message),
-    );
+    if (inFlight) return;
+    inFlight = retryDlqBatch(db, dispatch, opts.maxRetries)
+      .catch((err) =>
+        console.error('[dlq] retry batch failed:', err.message),
+      )
+      .finally(() => {
+        inFlight = null;
+      });
   }, intervalMs);
   timer.unref();
-  return () => clearInterval(timer);
+  return async () => {
+    clearInterval(timer);
+    if (inFlight) await inFlight;
+  };
 }

@@ -42,6 +42,7 @@ SorobanRpc.Server.prototype.simulateTransaction = async function (_tx) {
 
 // Import after patching
 import { fetchTokenMetadata } from "../src/sep41Metadata.js";
+import { MAX_SEP41_ENTRIES } from "../src/sep41Metadata.js";
 
 // Valid contract IDs derived from deterministic seeds 10-25.
 // Each test gets its own ID to avoid the module's internal cache leaking
@@ -133,5 +134,88 @@ describe("fetchTokenMetadata()", () => {
     const meta = await fetchTokenMetadata(nextId());
     assert.equal(typeof meta.decimals, "number");
     assert.equal(meta.decimals, 18);
+  });
+});
+
+describe("fetchTokenMetadata() — LRU eviction", () => {
+  it("evicts the oldest entry once MAX_SEP41_ENTRIES is exceeded", async () => {
+    // We need more IDs than any other test suite provides.  Generate them from
+    // seeds 30 .. 30+MAX_SEP41_ENTRIES so they never collide with the IDS array
+    // used by the other describe block.
+    // Note: Buffer.alloc(32, seed) wraps at 256, so we build a unique 4-byte
+    // prefix instead to keep all IDs distinct.
+    function makeId(n) {
+      const buf = Buffer.alloc(32, 0);
+      buf.writeUInt32BE(n + 1000000, 0); // offset past anything used elsewhere
+      return StrKey.encodeContract(buf);
+    }
+
+    // Stub: always return a trivial response so the metadata fetch succeeds.
+    _stubbedSimulate = async () => simOk(scvString("T"));
+
+    // Remember the first ID we'll insert — it should be evicted last.
+    const firstId = makeId(0);
+    await fetchTokenMetadata(firstId);
+
+    // Fill the cache to exactly MAX_SEP41_ENTRIES (first entry counts as 1).
+    for (let i = 1; i < MAX_SEP41_ENTRIES; i++) {
+      await fetchTokenMetadata(makeId(i));
+    }
+
+    // Inserting one more entry must evict the LRU item (firstId, never accessed again).
+    const overflowId = makeId(MAX_SEP41_ENTRIES);
+    await fetchTokenMetadata(overflowId);
+
+    // The overflow entry must now be fetchable from cache (no new simulate calls).
+    let extraCalls = 0;
+    _stubbedSimulate = async () => { extraCalls++; return simOk(scvString("T")); };
+    await fetchTokenMetadata(overflowId);
+    assert.equal(extraCalls, 0, "overflow entry should still be cached");
+
+    // firstId should have been evicted — accessing it triggers a new fetch.
+    await fetchTokenMetadata(firstId);
+    assert.ok(extraCalls > 0, "firstId should have been evicted and re-fetched");
+  });
+});
+
+describe("fetchTokenMetadata() — negative-cache TTL expiry", () => {
+  it("re-fetches after a negative-cache entry expires", async () => {
+    // Use a unique ID that no other test touched.
+    const id = nextId();
+
+    // We bypass the module's internal METADATA_CACHE_TTL_MS by inserting a
+    // cache entry with an already-expired expiresAt timestamp via a first
+    // fetch, then directly manipulating the Date object so the next call
+    // sees the entry as stale.
+
+    let fetchCount = 0;
+    _stubbedSimulate = async () => {
+      fetchCount++;
+      return simOk(scvString("NegToken"));
+    };
+
+    // Prime the cache normally.
+    await fetchTokenMetadata(id);
+    assert.ok(fetchCount > 0, "initial fetch should call simulate");
+    const countAfterFirst = fetchCount;
+
+    // A second call within TTL must be served from cache.
+    await fetchTokenMetadata(id);
+    assert.equal(fetchCount, countAfterFirst, "second call should be served from cache");
+
+    // Advance Date.now() by 2 hours (beyond the 1-hour METADATA_CACHE_TTL_MS).
+    const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
+    const originalDateNow = Date.now;
+    Date.now = () => originalDateNow() + TWO_HOURS_MS;
+    try {
+      await fetchTokenMetadata(id);
+    } finally {
+      Date.now = originalDateNow;
+    }
+
+    assert.ok(
+      fetchCount > countAfterFirst,
+      "expired negative-cache entry must trigger a re-fetch"
+    );
   });
 });
