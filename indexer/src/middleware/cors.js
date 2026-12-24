@@ -33,11 +33,10 @@ export function createCorsMiddleware(options = {}) {
     }
 
     const isAllowed = allowedOrigins.some((allowed) => {
-      if (allowed === "*") return true;
+      if (allowed === "*") return false;
       if (allowed.includes("*")) {
-        const regex = new RegExp(
-          "^" + allowed.replace(/\./g, "\\.").replace(/\*/g, ".*") + "$"
-        );
+        const escaped = allowed.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\\\*/g, "[^/]+");
+        const regex = new RegExp(`^${escaped}$`, "i");
         return regex.test(origin);
       }
       return allowed.toLowerCase() === origin.toLowerCase();
