@@ -69,6 +69,21 @@ else
   fail "/api/events returned no body"
 fi
 
+# ── v1 API, security headers, redirects, and SSE ─────────────────────────────
+for path in /api/v1/markets /api/v1/oracle/disputes /api/v1/leaderboard /api/v1/contracts; do
+  check_status "$path" 200
+done
+check_status /health 200
+legacy_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time "$MAX_TIME" "${BASE}/api/contracts" || true)
+if [ "$legacy_code" = 301 ] || [ "$legacy_code" = 308 ]; then pass "legacy route redirects"; else fail "legacy route returned $legacy_code"; fi
+headers=$(curl -sI --max-time "$MAX_TIME" "${BASE}/api/v1/markets" || true)
+echo "$headers" | grep -qi '^x-request-id:' || fail "missing X-Request-ID"
+echo "$headers" | grep -qi '^x-content-type-options:' || fail "missing security header"
+sse=$(curl -sN --max-time 3 -D /tmp/pero-sse-headers "${BASE}/api/v1/stream/markets" 2>/dev/null || true)
+grep -qi 'content-type: text/event-stream' /tmp/pero-sse-headers || fail "SSE content type missing"
+echo "$sse" | grep -Eq 'retry:|^:' || fail "SSE heartbeat missing"
+rm -f /tmp/pero-sse-headers
+
 # ── 4. Health (indexer liveness) via /api route if exposed, else skip ─────────
 # The indexer's /health is not under /api, so it is not reachable through the
 # nginx /api proxy. We rely on the /api/* checks above to confirm indexer health.
