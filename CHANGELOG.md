@@ -8,6 +8,21 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Bug Fixes
 
+- Support labelled Prometheus gauges ([#1389](../../issues/1389)) ([`5c3184e`](../../commit/5c3184ebc7eff5992afe52066155adcbdd7134ef))
+
+Closes [#1389](../../issues/1389)
+
+
+- Repair monitoring rules and operational gauges ([#1388](../../issues/1388)) ([`867fa68`](../../commit/867fa68e52a0a7d08b91547dcfb882a77ccebf29))
+
+Closes [#1388](../../issues/1388)
+
+
+- Validate environment configuration ([#1387](../../issues/1387)) ([`da8a0f5`](../../commit/da8a0f55c23bfa26b27a0805866c30e08e6558f4))
+
+Closes [#1387](../../issues/1387)
+
+
 - [#1207](../../issues/1207) security: add input sanitization and length limits on market ([`2fc32ab`](../../commit/2fc32abbc58e9b76ba1774d0305908af7c8df3da))
 
 Closes [#1207](../../issues/1207)
@@ -1110,6 +1125,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`190e72c`](../../commit/190e72c5cfa9dc1458d5776e197a8b4ce351372f))
+
 - Auto-update CHANGELOG.md [skip ci] ([`0e781f3`](../../commit/0e781f3f5c5f306923ef08f14c7a6a56600c4904))
 
 - Add oracle adapter contribution guidance ([`2861354`](../../commit/28613547112de02f8ad764c405b82e7a6db5d044))
@@ -1662,6 +1679,11 @@ submit_outcome now records a Submission (submitter, outcome, bond,
   unfunded-bettor test.
 
   Refs [#1135](../../issues/1135)
+
+
+- Add isolated Kustomize overlays ([#1386](../../issues/1386)) ([`c9bb0e9`](../../commit/c9bb0e97b1c60470f85dcdd02692ffb359860e18))
+
+Closes [#1386](../../issues/1386)
 
 
 - Add live market updates ([#1173](../../issues/1173)) ([`6963627`](../../commit/6963627805cdf873ecf50a70cb396d1abb45a589))
