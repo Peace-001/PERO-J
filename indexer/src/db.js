@@ -287,6 +287,7 @@ const migrations = [
         alerted    BOOLEAN NOT NULL DEFAULT FALSE,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+    `,
   },
   {
     id: 16,
@@ -313,41 +314,21 @@ const migrations = [
   },
   {
     id: 18,
-    name: "oracle_consumed_nonce_retention",
+    name: "council_votes_for_observability",
     sql: `
-      CREATE TABLE IF NOT EXISTS oracle_consumed_nonces (
-        id BIGSERIAL PRIMARY KEY,
-        provider_id TEXT NOT NULL,
-        nonce TEXT NOT NULL,
-        market_id TEXT NOT NULL,
-        chain_id BIGINT NOT NULL,
-        domain_separator TEXT NOT NULL,
-        signed_at TIMESTAMPTZ NOT NULL,
-        consumed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-        CONSTRAINT oracle_consumed_nonces_provider_nonce_key UNIQUE (provider_id, nonce)
+      CREATE TABLE IF NOT EXISTS council_votes (
+        id SERIAL PRIMARY KEY,
+        market_id TEXT NOT NULL REFERENCES markets(id) ON DELETE RESTRICT,
+        voter_address VARCHAR(56) NOT NULL,
+        outcome BOOLEAN NOT NULL,
+        source TEXT NOT NULL DEFAULT 'on_chain' CHECK (source IN ('on_chain', 'off_chain')),
+        voted_at TIMESTAMPTZ NOT NULL,
+        tx_hash VARCHAR(64),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT council_votes_market_voter_key UNIQUE (market_id, voter_address),
+        CONSTRAINT council_votes_on_chain_tx_hash CHECK (source <> 'on_chain' OR tx_hash IS NOT NULL)
       );
-      CREATE INDEX IF NOT EXISTS idx_oracle_consumed_nonces_consumed_at
-        ON oracle_consumed_nonces (consumed_at);
-      CREATE OR REPLACE FUNCTION prune_expired_oracle_nonces(p_retention_hours INT DEFAULT 24)
-      RETURNS BIGINT LANGUAGE plpgsql AS $$
-      DECLARE deleted_count BIGINT := 0; batch_count BIGINT;
-      BEGIN
-        IF p_retention_hours IS NULL OR p_retention_hours < 24 THEN
-          RAISE EXCEPTION 'oracle nonce retention must be at least 24 hours';
-        END IF;
-        LOOP
-          WITH batch AS (
-            SELECT ctid FROM oracle_consumed_nonces
-            WHERE consumed_at < NOW() - make_interval(hours => p_retention_hours)
-            ORDER BY consumed_at LIMIT 5000 FOR UPDATE SKIP LOCKED
-          )
-          DELETE FROM oracle_consumed_nonces n USING batch b WHERE n.ctid = b.ctid;
-          GET DIAGNOSTICS batch_count = ROW_COUNT;
-          deleted_count := deleted_count + batch_count;
-          EXIT WHEN batch_count = 0;
-        END LOOP;
-        RETURN deleted_count;
-      END $$;
+      CREATE INDEX IF NOT EXISTS idx_council_votes_market ON council_votes (market_id);
     `,
   },
 ];

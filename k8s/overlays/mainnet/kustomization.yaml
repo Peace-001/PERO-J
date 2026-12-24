@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: pero-j-mainnet
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: Namespace
+      name: pero-j
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: pero-j-mainnet
+  - target:
+      kind: ConfigMap
+      name: pero-config
+    patch: |-
+      - op: replace
+        path: /data
+        value:
+          NODE_ENV: production
+          SOROBAN_RPC_URL: https://soroban-rpc.mainnet.stellar.gateway.fm
+          HORIZON_URL: https://horizon.stellar.org
+          NETWORK_PASSPHRASE: Public Global Stellar Network ; September 2015

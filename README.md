@@ -24,6 +24,10 @@ PERO-J decodes contract calls on the fly using an ABI-like metadata registry, tu
 
 ## Architecture
 
+> 📐 **New here?** Start with the [Architecture Guide](docs/ARCHITECTURE.md) — it
+> contains Mermaid diagrams of the full system, the end-to-end event/oracle
+> data flow, Redis channels, and the canonical port table.
+
 ```
 ┌─────────────────────────────────────────────────────────┐
 │  PERO-J RPC / Horizon                                  │
@@ -588,6 +592,7 @@ PRs welcome. Please open an issue first for large changes.
 
 ## Documentation
 
+- [Architecture Overview](docs/ARCHITECTURE.md) — system diagrams, data flow, ports
 - [REST API Reference](docs/rest-api.md)
 - [Register Contract Guide](docs/register-contract.md)
 - [Bonds, Challenge Windows & Slashing Rules](docs/bonds-challenge-slashing.md)
@@ -596,3 +601,7 @@ PRs welcome. Please open an issue first for large changes.
 - #1198: feat(monitoring): configure alert rules for indexer stall (lag > 100 ledgers) and RPC failure bursts
 <!-- handsoff-issue-1200 -->
 - #1200: feat(monitoring): implement Grafana dashboards for pipeline health, oracle states, and business KPIs
+# Environment validation
+
+Validate a local environment file with `node scripts/check-env.mjs --mode=local`.
+Use `--mode=staging` or `--mode=mainnet` for deployment configuration checks.
