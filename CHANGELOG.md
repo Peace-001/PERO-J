@@ -8,6 +8,68 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Bug Fixes
 
+- Decode contract addresses (C...) in extractAddresses and add depth guard ([`b461b0e`](../../commit/b461b0e51a6f0f550d866effe63d7cd93e97e9eb))
+
+- Make the oracle the single council inactivity monitor with one dedup key per dispute ([#1361](../../issues/1361)) ([`8781a83`](../../commit/8781a83db072476ce87de6f29116fb336b86a15d))
+
+Closes [#1361](../../issues/1361)
+
+
+- Allow small future clock-skew tolerance in freshness check ([#1358](../../issues/1358)) ([`8f1416b`](../../commit/8f1416be67c9ab85d5fcefc847b2a5700ce780c2))
+
+Closes [#1358](../../issues/1358)
+
+
+- Assert the v1 events response shape ([#1391](../../issues/1391)) ([`02d8abd`](../../commit/02d8abd7237d66450167252e44d2ab968d8b7623))
+
+Closes [#1391](../../issues/1391)
+
+
+- Enforce bet integrity constraints ([#1372](../../issues/1372)) ([`7e8eb55`](../../commit/7e8eb55c15b39a22ee36f2a1f832d487b9b24729))
+
+Closes [#1372](../../issues/1372)
+
+
+- Safely set rotated PostgreSQL passwords ([#1370](../../issues/1370)) ([`7957c2b`](../../commit/7957c2b0ba28e244157db68b1e844db956ee1f30))
+
+Closes [#1370](../../issues/1370)
+
+
+- Retain archived bets in leaderboard ranks ([#1365](../../issues/1365)) ([`4f41e8c`](../../commit/4f41e8cdab088ab6311cc54c40e3f502ccc01b37))
+
+Closes [#1365](../../issues/1365)
+
+
+- Archive only resolved market bets ([#1364](../../issues/1364)) ([`4c58958`](../../commit/4c58958f8edf9bcfccba4894e75b7a528294e915))
+
+Closes [#1364](../../issues/1364)
+
+
+- Add initial SQL schema migration ([#1363](../../issues/1363)) ([`9a152fb`](../../commit/9a152fb9526859f38ae4c77dbab3138ca2aad3ae))
+
+Closes [#1363](../../issues/1363)
+
+
+- Validate and serve SEP-1 metadata ([#1381](../../issues/1381)) ([`3a40a6d`](../../commit/3a40a6d8280464436825c5d461541b03cad8e292))
+
+Closes [#1381](../../issues/1381)
+
+
+- Gate and verify mainnet deployments ([#1380](../../issues/1380)) ([`0a3b745`](../../commit/0a3b745659df6378c9fd18ba9f4cf34f8f0e643a))
+
+Closes [#1380](../../issues/1380)
+
+
+- Run migrations before staging rollout ([#1379](../../issues/1379)) ([`92b672b`](../../commit/92b672b3660158adb1152660041172bb3e489352))
+
+Closes [#1379](../../issues/1379)
+
+
+- Add frontend security headers and health endpoint ([#1378](../../issues/1378)) ([`c79a366`](../../commit/c79a36689f61f2c619cd34a8e0ce28f4e8f2f787))
+
+Closes [#1378](../../issues/1378)
+
+
 - Persist monitoring data and mount alert rules ([#1377](../../issues/1377)) ([`1a119f0`](../../commit/1a119f0fa39ce44d2538e6fc9f8586f755149b3e))
 
 Closes [#1377](../../issues/1377)
@@ -1192,6 +1254,11 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### CI / CD
 
+- Test the full Rust workspace ([#1373](../../issues/1373)) ([`300b41c`](../../commit/300b41c3c880300e5bf16f0d894ec3b1878c6444))
+
+Closes [#1373](../../issues/1373)
+
+
 - Validate infrastructure configuration ([#1385](../../issues/1385)) ([`16af3be`](../../commit/16af3be5c8e29ce741a81e2f5dc2b58d80c51a3d))
 
 Closes [#1385](../../issues/1385)
@@ -1205,6 +1272,8 @@ Closes [#1385](../../issues/1385)
 
 
 ### Documentation
+
+- Auto-update CHANGELOG.md [skip ci] ([`30bbaf7`](../../commit/30bbaf7c436533a57a2c525a5669b2463174e0e3))
 
 - Auto-update CHANGELOG.md [skip ci] ([`49d249d`](../../commit/49d249d974e3fdafef29c3c922dc7c21d283fd61))
 
@@ -1753,6 +1822,23 @@ Closes [#1195](../../issues/1195)
 
 ### Features
 
+- Add Dockerfile and Kubernetes Deployment for the oracle daemon ([#1360](../../issues/1360)) ([`b2c05bd`](../../commit/b2c05bd7652882e0cd21bc6e823529598994549c))
+
+Closes [#1360](../../issues/1360)
+
+
+- Add per-adapter timeouts, size caps, schema validation and metrics ([#1359](../../issues/1359)) ([`8368a2b`](../../commit/8368a2bf25070439e708e4dba29bdcc72db7cdec))
+
+Closes [#1359](../../issues/1359)
+
+
+- Add read-only live balance audit mode ([#1371](../../issues/1371)) ([`5514e05`](../../commit/5514e0573993a6c78ed71478e1376d1f8aa56d8a))
+
+- Add oracle dry-run mode safeguards ([#1362](../../issues/1362)) ([`051fe3f`](../../commit/051fe3fde4f903329a08a69b664c20de8d4520f9))
+
+Closes [#1362](../../issues/1362)
+
+
 - Add Kubernetes availability and network policies ([#1375](../../issues/1375)) ([`5f0cdee`](../../commit/5f0cdee234ba04eb96c946339f89643e5fdeaade))
 
 Closes [#1375](../../issues/1375)
@@ -1793,6 +1879,8 @@ Closes [#1368](../../issues/1368)
 
 Closes [#1367](../../issues/1367)
 
+
+- Reconcile Prometheus metric names between metrics.js ([`ea2bb8b`](../../commit/ea2bb8bd3184f9b310f61cfca87ff19bfb699629))
 
 - Add live market updates ([#1173](../../issues/1173)) ([`6963627`](../../commit/6963627805cdf873ecf50a70cb396d1abb45a589))
 
@@ -2571,6 +2659,11 @@ Closes [#3](../../issues/3) — Parse ScVal Types to Native JavaScript Types
 
 ### Miscellaneous
 
+- Add dashboard JSON validation ([#1390](../../issues/1390)) ([`fde28b9`](../../commit/fde28b9d55465c0d2fa8e00b81745dffb8a96d7d))
+
+Closes [#1390](../../issues/1390)
+
+
 - Align Stellar SDK versions ([#1382](../../issues/1382)) ([`9da7ff6`](../../commit/9da7ff6adb53216e0028f7c192f0a3ced7f2e284))
 
 Closes [#1382](../../issues/1382)
@@ -2632,6 +2725,8 @@ Closes [#1382](../../issues/1382)
 Closes [#988](../../issues/988)
 
 
+- Add LRU eviction bounds and hit/miss metrics to abiCache.js and sep41Metadata.js ([`d5032a1`](../../commit/d5032a12fa9face52cc99e0ff96f4567fb38bba2))
+
 
 ### Refactoring
 
@@ -2655,6 +2750,11 @@ Add BaseAdapter (token bucket, timeouts, bounded retries) and an
 
 
 ### Testing
+
+- Consolidate lifecycle test location ([#1392](../../issues/1392)) ([`7e9942a`](../../commit/7e9942a6e276f302b03a328dc889ab9a4b40143f))
+
+Closes [#1392](../../issues/1392)
+
 
 - Expand staging smoke coverage ([#1384](../../issues/1384)) ([`faaee9f`](../../commit/faaee9f935fdfe9f8adeaa8a98c74674ae2c8da6))
 
@@ -3014,6 +3114,11 @@ Bumps [lru-cache](https://github.com/isaacs/node-lru-cache) from 11.0.2 to 11.5.
 
 
 ### Security
+
+- Add deployment SBOM and provenance ([#1393](../../issues/1393)) ([`90d2fe7`](../../commit/90d2fe71320e6fedfc85b995f583b660bdd7f278))
+
+Closes [#1393](../../issues/1393)
+
 
 - Audit and harden remediation scripts under scripts/remediation/ ([`329de1c`](../../commit/329de1ccaa0dc51fdfb571e0e82cbfc780847358))
 
