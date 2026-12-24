@@ -8,6 +8,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Bug Fixes
 
+- Gate challenge action by state and add bet slip to market page ([`5572931`](../../commit/557293163f1ca5b1b31800d2881757b18e205bb3))
+
+- Invalidate distinct functions cache across replicas ([`742b133`](../../commit/742b13310f594a10fce6c72b5fd7e043547eb5cb))
+
+- Restore api.js and redis.js truncated by merge e4ff360 ([`37bbcd0`](../../commit/37bbcd0ad1a1ed9afd6e1fc734355e094045bc4e))
+
 - Add bounded raw_topics validation guard ([`e6762f4`](../../commit/e6762f4d4d6255b26b8c9e25c6f43f476e1c03f1))
 
 Closes [#1292](../../issues/1292), Closes [#1293](../../issues/1293), Closes [#1294](../../issues/1294), Closes [#1295](../../issues/1295)
@@ -1303,6 +1309,8 @@ Closes [#1385](../../issues/1385)
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`ff51371`](../../commit/ff513719da7b940616fcf3c384aa7e00dcaf3e62))
+
 - Auto-update CHANGELOG.md [skip ci] ([`2374207`](../../commit/2374207746275ef9b0367038308ab606a2ac0883))
 
 - Auto-update CHANGELOG.md [skip ci] ([`2781abf`](../../commit/2781abf2e57080b3d443cbe949aaf541f2e1f3ee))
@@ -1861,6 +1869,10 @@ Closes [#1195](../../issues/1195)
 
 
 ### Features
+
+- Add skip link, themed badges and reduced motion support ([`8ded9e4`](../../commit/8ded9e40184dbf5ebb28429505d2b3669e7f8094))
+
+- Add accessible focus management to dialogs ([`b3dcbb3`](../../commit/b3dcbb39effca6b3bc221615a0647a326c7fc157))
 
 - Add Dockerfile and Kubernetes Deployment for the oracle daemon ([#1360](../../issues/1360)) ([`b2c05bd`](../../commit/b2c05bd7652882e0cd21bc6e823529598994549c))
 
