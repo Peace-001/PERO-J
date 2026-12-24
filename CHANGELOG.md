@@ -1309,6 +1309,8 @@ Closes [#1385](../../issues/1385)
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`22ec6aa`](../../commit/22ec6aa9066ddb1035f0dc1b1d69675c73429ae4))
+
 - Auto-update CHANGELOG.md [skip ci] ([`ff51371`](../../commit/ff513719da7b940616fcf3c384aa7e00dcaf3e62))
 
 - Auto-update CHANGELOG.md [skip ci] ([`2374207`](../../commit/2374207746275ef9b0367038308ab606a2ac0883))
@@ -1869,6 +1871,11 @@ Closes [#1195](../../issues/1195)
 
 
 ### Features
+
+- Add structured JSON request logging with X-Request-ID correlation ([`03816bd`](../../commit/03816bd3337537f69f4371925b9029872e4a000a))
+
+Closes [#1309](../../issues/1309), Closes [#1310](../../issues/1310), Closes [#1311](../../issues/1311), Closes [#1312](../../issues/1312)
+
 
 - Add skip link, themed badges and reduced motion support ([`8ded9e4`](../../commit/8ded9e40184dbf5ebb28429505d2b3669e7f8094))
 
