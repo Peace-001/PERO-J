@@ -1278,6 +1278,8 @@ Closes [#1385](../../issues/1385)
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`91c0711`](../../commit/91c0711e0bdca11bb2c22d93294727060d8e9665))
+
 - Auto-update CHANGELOG.md [skip ci] ([`6152982`](../../commit/61529821a6b7ed6ece68c49e3326076f0dc3cd2f))
 
 - Auto-update CHANGELOG.md [skip ci] ([`dfbd009`](../../commit/dfbd00900e6b33a3024b3eb2b4616f646aaefb81))
@@ -3128,6 +3130,11 @@ Bumps [lru-cache](https://github.com/isaacs/node-lru-cache) from 11.0.2 to 11.5.
 
 
 ### Security
+
+- Block wildcard credential reflection and escape CORS regex ([`f7995c2`](../../commit/f7995c23bb5d59ccf61a9fc2ed981f4c9d3c0f03))
+
+Closes [#1296](../../issues/1296), Closes [#1297](../../issues/1297), Closes [#1298](../../issues/1298), Closes [#1299](../../issues/1299)
+
 
 - Add deployment SBOM and provenance ([#1393](../../issues/1393)) ([`90d2fe7`](../../commit/90d2fe71320e6fedfc85b995f583b660bdd7f278))
 
