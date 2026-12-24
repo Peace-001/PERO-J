@@ -63,8 +63,6 @@ Closes [#1201](../../issues/1201)
 Closes [#1200](../../issues/1200)
 
 
-- [#818](../../issues/818) make database connection pool size configurable via DATABASE_POOL_SIZE ([`91ac58f`](../../commit/91ac58f14f1b1efa80b82caafc2992d092690d45))
-
 - Harden staging deployment workflow ([`2e3ce9b`](../../commit/2e3ce9bc53f1ec9ed86a2fca572d6cdf549cce0a))
 
 - Sanitize query params and validate sort fields ([#1153](../../issues/1153)) ([`3892704`](../../commit/38927049dba2c3f58f349c7d151299073473a614))
@@ -168,6 +166,8 @@ Closes [#993](../../issues/993)
   Closes [#1030](../../issues/1030)
   Closes [#1034](../../issues/1034)
 
+
+- [#818](../../issues/818) make database connection pool size configurable via DATABASE_POOL_SIZE ([`91ac58f`](../../commit/91ac58f14f1b1efa80b82caafc2992d092690d45))
 
 - [#747](../../issues/747) `get_events()` must cap `limit` to prevent CPU exhaustion ([`58139bf`](../../commit/58139bfb29c0e0cddc1af6f34af9566a4ccb5a11))
 
@@ -1125,6 +1125,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`1498800`](../../commit/14988004bfa894afc9dbcd906cc709cfa7b07d31))
+
 - Auto-update CHANGELOG.md [skip ci] ([`190e72c`](../../commit/190e72c5cfa9dc1458d5776e197a8b4ce351372f))
 
 - Auto-update CHANGELOG.md [skip ci] ([`0e781f3`](../../commit/0e781f3f5c5f306923ef08f14c7a6a56600c4904))
@@ -1338,6 +1340,8 @@ Closes [#1195](../../issues/1195)
 - Auto-update CHANGELOG.md [skip ci] ([`dbc88a1`](../../commit/dbc88a16b9a22db110cef890e8ff377aa262f53c))
 
 - Auto-update CHANGELOG.md [skip ci] ([`861b291`](../../commit/861b29193901a0dd8da9ef533e52d9dc133c241d))
+
+- Auto-update CHANGELOG.md [skip ci] ([`2bc7b53`](../../commit/2bc7b53ba86e7a7a1689439ced05caeb2adc9ccd))
 
 - Auto-update CHANGELOG.md [skip ci] ([`4f33da4`](../../commit/4f33da42706c10acafb4e1a6c6e4ba0843430220))
 
@@ -2887,6 +2891,57 @@ Bumps [lru-cache](https://github.com/isaacs/node-lru-cache) from 11.0.2 to 11.5.
 - Add slippage protection for user bets placed during rapid odds fluctuations ([#1033](../../issues/1033)) ([`b995e72`](../../commit/b995e72c0bec4bae057aa5201919628bfa286c1f))
 
 - Block destructive SQL statements from merging into main ([`69d7254`](../../commit/69d72548e1056b5f84ad6853c97e029e87a5c15f))
+
+- Audit and harden remediation scripts under scripts/remediation/ ([`329de1c`](../../commit/329de1ccaa0dc51fdfb571e0e82cbfc780847358))
+
+Add four hardened operational scripts with --dry-run, Mainnet guard, structured
+  audit logging, and strict input validation. All four pass shellcheck 0.10.0
+  with zero warnings.
+
+  scripts/remediation/rebuild_leaderboard.sh
+    - Refreshes the leaderboard materialized view via REFRESH MATERIALIZED VIEW
+      CONCURRENTLY.
+    - Validates DATABASE_URL is set before touching the database.
+    - Mainnet guard: exits with an error when NETWORK_PASSPHRASE matches the
+      public-network passphrase unless --confirm-mainnet is passed.
+    - --dry-run prints the SQL that would run without executing psql.
+    - Structured audit lines written to stdout and optionally to $AUDIT_LOG.
+
+  scripts/remediation/resolve_stuck_market.sh
+    - Manually resolves a stuck prediction market to yes / no / void.
+    - --market-id validated against ^[A-Za-z0-9_-]+$ before interpolation into
+      SQL to prevent injection (psql parameterised queries cannot be used from
+      shell; both values also pass a strict allow-list check).
+    - --outcome validated to exactly one of: yes, no, void.
+    - Same Mainnet guard, --dry-run, and audit pattern.
+
+  scripts/remediation/restart_indexer.sh
+    - Issues kubectl rollout restart deployment/pero-indexer then waits for
+      the rollout to succeed within a 120 s timeout.
+    - --namespace validated against RFC 1123 label rules.
+    - Mainnet detected via NETWORK_PASSPHRASE or a kube-context name that
+      contains 'prod' or 'mainnet' (case-insensitive).
+    - --dry-run prints both kubectl commands without running them.
+    - Gracefully skips the kubectl availability check when in --dry-run mode.
+
+  scripts/remediation/switch_rpc_provider.sh
+    - Patches the SOROBAN_RPC_URL key in the pero-config ConfigMap, then
+      restarts the indexer deployment so it picks up the new endpoint.
+    - --rpc-url validated to start with https:// or http://.
+    - Three-step execution: patch ConfigMap → rollout restart → wait for
+      healthy rollout; each step records its own audit entry on failure.
+    - Same Mainnet, namespace, and --dry-run guards as the other scripts.
+
+  Common patterns across all four scripts:
+    - set -euo pipefail at top of every script.
+    - log() helper emits ISO-8601 timestamps and optionally appends to $AUDIT_LOG.
+    - audit() records operator (id -un), action, and status on start,
+      success, failure, and dry-run-complete.
+    - --help prints structured usage text to stdout and exits 0.
+    - Unknown arguments exit 1 with a 'use --help' message.
+
+  Closes [#1394](../../issues/1394)
+
 
 
 ### Simple
