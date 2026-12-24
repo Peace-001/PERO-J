@@ -36,10 +36,10 @@ Every off-chain oracle attestation must conform to the following schema:
    `chain_id` and `market_id` are bound inside the canonical signed message hash. Cross-market and cross-chain replay attempts fail signature validation.
 3. **Freshness Window (5-Minute Expiry)**:
    Payloads must have a `timestamp` within 5 minutes (`300,000 ms`) of system time (`MAX_TIMESTAMP_AGE_MS`). Older signatures are rejected with `400 SIGNATURE_EXPIRED`. Clock drift is capped at 60 seconds into the future.
-4. **Database Nonce Consumption (`consumed_oracle_nonces`)**:
+4. **Database Nonce Consumption (`oracle_consumed_nonces`)**:
    Every used nonce is recorded in a PostgreSQL table with a composite primary key / unique constraint:
    ```sql
-   CREATE TABLE consumed_oracle_nonces (
+   CREATE TABLE oracle_consumed_nonces (
      provider_id TEXT NOT NULL,
      nonce       TEXT NOT NULL,
      market_id   TEXT NOT NULL,
@@ -50,6 +50,11 @@ Every off-chain oracle attestation must conform to the following schema:
    );
    ```
    If a duplicate nonce is submitted for the same provider, the API rejects it with `409 REPLAY_DETECTED`.
+
+The numbered indexer migration owns this table and its `consumed_at` index.
+The daily maintenance worker calls `prune_expired_oracle_nonces(24)`, which
+deletes old records in batches and refuses retention shorter than 24 hours,
+well beyond the six-minute freshness and future-drift window.
 
 ## 3. API Integration
 

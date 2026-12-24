@@ -250,6 +250,19 @@ fi
 
 echo "[restore-test] using dump: ${DUMP_FILE}"
 
+CHECKSUM_FILE="${DUMP_FILE}.sha256"
+if [[ ! -f "$CHECKSUM_FILE" ]]; then
+  echo "ERROR: checksum file not found: ${CHECKSUM_FILE}" >&2
+  exit 1
+fi
+EXPECTED_SHA256="$(awk 'NR == 1 {print $1}' "$CHECKSUM_FILE")"
+ACTUAL_SHA256="$(sha256sum "$DUMP_FILE" | awk '{print $1}')"
+if [[ -z "$EXPECTED_SHA256" || "$EXPECTED_SHA256" != "$ACTUAL_SHA256" ]]; then
+  echo "ERROR: backup checksum verification failed" >&2
+  exit 1
+fi
+echo "[restore-test] checksum verified"
+
 # ── Cleanup trap ──────────────────────────────────────────────────────────────
 cleanup() {
   echo "[restore-test] dropping test database ${TEST_DB} ..."

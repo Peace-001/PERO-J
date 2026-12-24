@@ -158,8 +158,7 @@ jobs:
       - name: Apply staging namespace + ConfigMap
         if: steps.gate.outputs.enabled == 'true'
         run: |
-          kubectl apply -f k8s/staging/namespace.yaml
-          kubectl apply -f k8s/staging/configmap.yaml
+          kubectl apply -k k8s/overlays/staging
 
       - name: Apply staging Secret from repository secrets
         if: steps.gate.outputs.enabled == 'true'
@@ -177,11 +176,7 @@ jobs:
       - name: Apply Deployments, Services and HPA
         if: steps.gate.outputs.enabled == 'true'
         run: |
-          kubectl apply \
-            -f k8s/indexer-deployment.yaml \
-            -f k8s/frontend-deployment.yaml \
-            -f k8s/hpa.yaml \
-            -n "${STAGING_NAMESPACE}"
+          kubectl apply -k k8s/overlays/staging
 
       - name: Roll out new images
         if: steps.gate.outputs.enabled == 'true'

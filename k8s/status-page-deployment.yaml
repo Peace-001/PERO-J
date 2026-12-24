@@ -14,22 +14,48 @@ spec:
       labels:
         app: status-page
     spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: status-page
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           image: ghcr.io/john2ydep2-gt/pero-j-status-page:latest
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]
           ports:
             - containerPort: 3005
           env:
             - name: STATUS_PORT
               value: "3005"
             - name: INDEXER_URL
-              value: "http://indexer:3001"
+              value: "http://pero-indexer:3001"
             - name: API_URL
-              value: "http://indexer:3001"
+              value: "http://pero-indexer:3001"
             - name: RPC_URL
-              value: "https://soroban-testnet.stellar.org"
+              valueFrom:
+                configMapKeyRef:
+                  name: pero-config
+                  key: SOROBAN_RPC_URL
             - name: HORIZON_URL
-              value: "https://horizon-testnet.stellar.org"
+              valueFrom:
+                configMapKeyRef:
+                  name: pero-config
+                  key: HORIZON_URL
+            - name: ORACLE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: pero-config
+                  key: ORACLE_URL
+                  optional: true
             - name: STATUS_PROBE_INTERVAL_MS
               value: "30000"
           readinessProbe:

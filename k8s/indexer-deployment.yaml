@@ -17,6 +17,13 @@ spec:
         app.kubernetes.io/name: pero-j
         app.kubernetes.io/component: indexer
     spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -30,6 +37,10 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]
           ports:
             - name: http
               containerPort: 3001
