@@ -91,6 +91,8 @@ jobs:
           context: ./indexer
           file: ./indexer/Dockerfile
           push: true
+          sbom: true
+          provenance: true
           tags: |
             ${{ env.INDEXER_IMAGE }}:${{ steps.meta.outputs.sha }}
             ${{ env.INDEXER_IMAGE }}:staging
@@ -103,6 +105,8 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile.prod
           push: true
+          sbom: true
+          provenance: true
           tags: |
             ${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.sha }}
             ${{ env.FRONTEND_IMAGE }}:staging

@@ -69,13 +69,13 @@ export const options = {
 
 // ── Default scenario: GET /api/events ────────────────────────────────────────
 export default function () {
-  const res = http.get(`${BASE_URL}/api/events`, {
+  const res = http.get(`${BASE_URL}/api/v1/events`, {
     tags: { endpoint: "events" },
   });
 
   const ok = check(res, {
     "status 200":          (r) => r.status === 200,
-    "body is array":       (r) => Array.isArray(r.json()),
+    "body is array":       (r) => Array.isArray(r.json("events")),
     "response time < 1s":  (r) => r.timings.duration < 1000,
   });
 
