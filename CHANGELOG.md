@@ -8,6 +8,21 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Bug Fixes
 
+- Persist monitoring data and mount alert rules ([#1377](../../issues/1377)) ([`1a119f0`](../../commit/1a119f0fa39ce44d2538e6fc9f8586f755149b3e))
+
+Closes [#1377](../../issues/1377)
+
+
+- Harden Kubernetes workload containers ([#1376](../../issues/1376)) ([`a8d90fc`](../../commit/a8d90fc3d6f0dde8afdb378663201f970c0855ad))
+
+Closes [#1376](../../issues/1376)
+
+
+- Use valid Kubernetes service and Stellar URLs ([#1374](../../issues/1374)) ([`fc209bc`](../../commit/fc209bc1d71ec9bd1070817c965cb4140139a3e3))
+
+Closes [#1374](../../issues/1374)
+
+
 - Support labelled Prometheus gauges ([#1389](../../issues/1389)) ([`5c3184e`](../../commit/5c3184ebc7eff5992afe52066155adcbdd7134ef))
 
 Closes [#1389](../../issues/1389)
@@ -21,6 +36,62 @@ Closes [#1388](../../issues/1388)
 - Validate environment configuration ([#1387](../../issues/1387)) ([`da8a0f5`](../../commit/da8a0f55c23bfa26b27a0805866c30e08e6558f4))
 
 Closes [#1387](../../issues/1387)
+
+
+- Account for base reserves and liabilities in walletMonitor.js ([`fac0976`](../../commit/fac097658d50f290855fcd59c23bdf70eae3fdea))
+
+The previous approach compared raw nativeBalance.balance against minFloorXlm.
+  On Stellar, two deductions reduce what can actually be spent:
+
+    1. Minimum base reserve:
+         (2 + subentry_count + num_sponsoring - num_sponsored) × 0.5 XLM
+       Accounts with many subentries (trustlines, offers, signers) lock a
+       significant amount, causing op_underfunded on bond transactions even
+       when the monitor reported isLow: false.
+
+    2. Selling liabilities:
+       XLM committed to open DEX offers is unavailable for fee payments.
+
+  Changes
+  ───────
+  - oracle/src/walletMonitor.js (new)
+    • parseStroops(): converts Horizon 7-decimal strings to BigInt stroops,
+      avoiding all floating-point rounding.
+    • formatXlm(): formats stroop BigInts back to 7-decimal XLM strings.
+    • computeMinReserveStroops(): implements the full Stellar reserve formula
+      including num_sponsoring / num_sponsored (protocol 15).
+    • findNativeBalance(): locates the native entry in account.balances.
+    • checkHotWalletBalance({ address, minFloorXlm, fetchAccount,
+        baseReserveStroops? }):
+      — fetches the account via the injected fetchAccount function
+      — computes reservedBalance = minReserve + sellingLiabilities
+      — computes spendableBalance = total - reserved (clamped to 0)
+      — returns { totalBalance, reservedBalance, spendableBalance,
+                  minFloor, isLow }
+      — accepts an optional baseReserveStroops override for private networks
+
+  - oracle/test/walletMonitor.test.js (new)
+    39 unit tests covering:
+    • parseStroops: Horizon strings, padding, truncation, no-decimal, errors
+    • formatXlm: round-trip, zero, negative, 1 stroop
+    • computeMinReserveStroops: base formula, sponsoring, sponsored, edge cases
+    • findNativeBalance: found, missing, non-array
+    • checkHotWalletBalance: motivating case (55 XLM / 10 subentries / 20 XLM
+      liabilities → 29 XLM spendable, isLow: true for floor=30), boundary
+      (floor=29 → isLow: false), clamp, custom baseReserveStroops, BigInt
+      drift test, error paths
+
+  Closes [#1354](../../issues/1354)
+
+
+- Verify checksums for PostgreSQL backups ([#1369](../../issues/1369)) ([`2cba179`](../../commit/2cba1795b94c8c7db6df6d149a17796d0c0a0fa1))
+
+Closes [#1369](../../issues/1369)
+
+
+- Normalize DLQ timestamps and retry state ([#1366](../../issues/1366)) ([`2b0aea0`](../../commit/2b0aea03f509548090694d34fc712cef77e15b18))
+
+Closes [#1366](../../issues/1366)
 
 
 - [#1207](../../issues/1207) security: add input sanitization and length limits on market ([`2fc32ab`](../../commit/2fc32abbc58e9b76ba1774d0305908af7c8df3da))
@@ -62,6 +133,8 @@ Closes [#1201](../../issues/1201)
 
 Closes [#1200](../../issues/1200)
 
+
+- [#818](../../issues/818) make database connection pool size configurable via DATABASE_POOL_SIZE ([`91ac58f`](../../commit/91ac58f14f1b1efa80b82caafc2992d092690d45))
 
 - Harden staging deployment workflow ([`2e3ce9b`](../../commit/2e3ce9bc53f1ec9ed86a2fca572d6cdf549cce0a))
 
@@ -166,54 +239,6 @@ Closes [#993](../../issues/993)
   Closes [#1030](../../issues/1030)
   Closes [#1034](../../issues/1034)
 
-
-- Account for base reserves and liabilities in walletMonitor.js ([`fac0976`](../../commit/fac097658d50f290855fcd59c23bdf70eae3fdea))
-
-The previous approach compared raw nativeBalance.balance against minFloorXlm.
-  On Stellar, two deductions reduce what can actually be spent:
-
-    1. Minimum base reserve:
-         (2 + subentry_count + num_sponsoring - num_sponsored) × 0.5 XLM
-       Accounts with many subentries (trustlines, offers, signers) lock a
-       significant amount, causing op_underfunded on bond transactions even
-       when the monitor reported isLow: false.
-
-    2. Selling liabilities:
-       XLM committed to open DEX offers is unavailable for fee payments.
-
-  Changes
-  ───────
-  - oracle/src/walletMonitor.js (new)
-    • parseStroops(): converts Horizon 7-decimal strings to BigInt stroops,
-      avoiding all floating-point rounding.
-    • formatXlm(): formats stroop BigInts back to 7-decimal XLM strings.
-    • computeMinReserveStroops(): implements the full Stellar reserve formula
-      including num_sponsoring / num_sponsored (protocol 15).
-    • findNativeBalance(): locates the native entry in account.balances.
-    • checkHotWalletBalance({ address, minFloorXlm, fetchAccount,
-        baseReserveStroops? }):
-      — fetches the account via the injected fetchAccount function
-      — computes reservedBalance = minReserve + sellingLiabilities
-      — computes spendableBalance = total - reserved (clamped to 0)
-      — returns { totalBalance, reservedBalance, spendableBalance,
-                  minFloor, isLow }
-      — accepts an optional baseReserveStroops override for private networks
-
-  - oracle/test/walletMonitor.test.js (new)
-    39 unit tests covering:
-    • parseStroops: Horizon strings, padding, truncation, no-decimal, errors
-    • formatXlm: round-trip, zero, negative, 1 stroop
-    • computeMinReserveStroops: base formula, sponsoring, sponsored, edge cases
-    • findNativeBalance: found, missing, non-array
-    • checkHotWalletBalance: motivating case (55 XLM / 10 subentries / 20 XLM
-      liabilities → 29 XLM spendable, isLow: true for floor=30), boundary
-      (floor=29 → isLow: false), clamp, custom baseReserveStroops, BigInt
-      drift test, error paths
-
-  Closes [#1354](../../issues/1354)
-
-
-- [#818](../../issues/818) make database connection pool size configurable via DATABASE_POOL_SIZE ([`91ac58f`](../../commit/91ac58f14f1b1efa80b82caafc2992d092690d45))
 
 - [#747](../../issues/747) `get_events()` must cap `limit` to prevent CPU exhaustion ([`58139bf`](../../commit/58139bfb29c0e0cddc1af6f34af9566a4ccb5a11))
 
@@ -1171,6 +1196,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`9d1ab83`](../../commit/9d1ab83bfa425fec130669be6711615d6ee53b15))
+
 - Auto-update CHANGELOG.md [skip ci] ([`ae5e3af`](../../commit/ae5e3af3616e2f6204b0fdbe233ecd69a418d391))
 
 - Auto-update CHANGELOG.md [skip ci] ([`d953254`](../../commit/d95325459f94672c9d9941406ac7a750167609c2))
@@ -1196,6 +1223,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 - Auto-update CHANGELOG.md [skip ci] ([`f0df2e5`](../../commit/f0df2e57484a7099b2f969edb7afad5e702f3352))
 
 - Auto-update CHANGELOG.md [skip ci] ([`f99a2b6`](../../commit/f99a2b698f25598f3ffdfff68cc83766cb0f1620))
+
+- Auto-update CHANGELOG.md [skip ci] ([`2bc7b53`](../../commit/2bc7b53ba86e7a7a1689439ced05caeb2adc9ccd))
 
 - Auto-update CHANGELOG.md [skip ci] ([`ed7d5eb`](../../commit/ed7d5eb1acb88489d0caa551092eb4c7f8d31a6a))
 
@@ -1390,8 +1419,6 @@ Closes [#1195](../../issues/1195)
 - Auto-update CHANGELOG.md [skip ci] ([`dbc88a1`](../../commit/dbc88a16b9a22db110cef890e8ff377aa262f53c))
 
 - Auto-update CHANGELOG.md [skip ci] ([`861b291`](../../commit/861b29193901a0dd8da9ef533e52d9dc133c241d))
-
-- Auto-update CHANGELOG.md [skip ci] ([`2bc7b53`](../../commit/2bc7b53ba86e7a7a1689439ced05caeb2adc9ccd))
 
 - Auto-update CHANGELOG.md [skip ci] ([`4f33da4`](../../commit/4f33da42706c10acafb4e1a6c6e4ba0843430220))
 
@@ -1714,6 +1741,11 @@ Closes [#1195](../../issues/1195)
 
 ### Features
 
+- Add Kubernetes availability and network policies ([#1375](../../issues/1375)) ([`5f0cdee`](../../commit/5f0cdee234ba04eb96c946339f89643e5fdeaade))
+
+Closes [#1375](../../issues/1375)
+
+
 - Finalize uncontested outcomes and return submitter bond ([`55716bc`](../../commit/55716bca7d25b772ce32893b4a952b0d66597c35))
 
 submit_outcome now records a Submission (submitter, outcome, bond,
@@ -1738,6 +1770,16 @@ submit_outcome now records a Submission (submitter, outcome, bond,
 - Add isolated Kustomize overlays ([#1386](../../issues/1386)) ([`c9bb0e9`](../../commit/c9bb0e97b1c60470f85dcdd02692ffb359860e18))
 
 Closes [#1386](../../issues/1386)
+
+
+- Prune expired oracle replay nonces ([#1368](../../issues/1368)) ([`ed455d8`](../../commit/ed455d8c3d37a0f7b76012205ecbdc40f1881d45))
+
+Closes [#1368](../../issues/1368)
+
+
+- Harden shared PostgreSQL pool config ([#1367](../../issues/1367)) ([`bb963ce`](../../commit/bb963cefcee04e2d302b9c29f26ca1de70b007b5))
+
+Closes [#1367](../../issues/1367)
 
 
 - Add live market updates ([#1173](../../issues/1173)) ([`6963627`](../../commit/6963627805cdf873ecf50a70cb396d1abb45a589))
@@ -2539,19 +2581,6 @@ Closes [#3](../../issues/3) — Parse ScVal Types to Native JavaScript Types
 
 ### Performance
 
-- Paginate market bettor queries ([`7845253`](../../commit/7845253eef0994772817d3c9123a54c728df99b8))
-
-- Add mv_leaderboard_ranks materialized view and refresh ([#1164](../../issues/1164)) ([`fee4ec7`](../../commit/fee4ec7958a1dff4cdc500acf1130554184ae2e2))
-
-- Configure connection pool sizing, idle timeouts, and connection recycling ([#989](../../issues/989)) ([`0a5a368`](../../commit/0a5a36859d6446ff8abc9de0dcfe839144096173))
-
-- Eliminate polling latency with push-based market streaming ([`98e9a8e`](../../commit/98e9a8e3f5a7f18333f445c12b1e8bca01301281))
-
-- Serve leaderboard from materialized view refreshed every 60s ([`2b406b4`](../../commit/2b406b4dce3bdfdbe65582ef57f4451b76bfc94d))
-
-Closes [#988](../../issues/988)
-
-
 - Add chunked ledger range fetching and SIGINT checkpoint flush to backfill.js ([`8425c98`](../../commit/8425c9861a2de10ef7d992c5b5ef0468bdb84200))
 
 - Add indexer/src/backfill.js with batched getEvents fetching:
@@ -2571,6 +2600,19 @@ Closes [#988](../../issues/988)
 
   - Add indexer/test/backfill.test.js: 27 tests covering all acceptance criteria
     (batched RPC calls, checkpoint resume without duplicates, per-batch flush)
+
+
+- Paginate market bettor queries ([`7845253`](../../commit/7845253eef0994772817d3c9123a54c728df99b8))
+
+- Add mv_leaderboard_ranks materialized view and refresh ([#1164](../../issues/1164)) ([`fee4ec7`](../../commit/fee4ec7958a1dff4cdc500acf1130554184ae2e2))
+
+- Configure connection pool sizing, idle timeouts, and connection recycling ([#989](../../issues/989)) ([`0a5a368`](../../commit/0a5a36859d6446ff8abc9de0dcfe839144096173))
+
+- Eliminate polling latency with push-based market streaming ([`98e9a8e`](../../commit/98e9a8e3f5a7f18333f445c12b1e8bca01301281))
+
+- Serve leaderboard from materialized view refreshed every 60s ([`2b406b4`](../../commit/2b406b4dce3bdfdbe65582ef57f4451b76bfc94d))
+
+Closes [#988](../../issues/988)
 
 
 
@@ -2951,18 +2993,6 @@ Bumps [lru-cache](https://github.com/isaacs/node-lru-cache) from 11.0.2 to 11.5.
 
 ### Security
 
-- Implement circuit breaker, hot-wallet monitoring, signatures, and auth hardening (Closes [#1125](../../issues/1125), Closes [#1126](../../issues/1126), Closes [#1127](../../issues/1127), Closes [#1128](../../issues/1128)) ([`b23878c`](../../commit/b23878c288437955841523b1ffce7e9a5ea16766))
-
-- Add input sanitization and length limits on market fields ([#1031](../../issues/1031)) ([`2e08a8a`](../../commit/2e08a8a0490b6f195126cac09f532324cd2e9226))
-
-- Conduct formal invariant audit for contract balance vs betting pool and fees ([#1029](../../issues/1029)) ([`9fa74ba`](../../commit/9fa74ba8e5deaf5a707e5604fc91422f18096579))
-
-- Implement CORS and security headers policy (CSP, HSTS, X-Frame-Options) ([#1032](../../issues/1032)) ([`62bdf45`](../../commit/62bdf450f99204761e6218b770a647f4c488c8d1))
-
-- Add slippage protection for user bets placed during rapid odds fluctuations ([#1033](../../issues/1033)) ([`b995e72`](../../commit/b995e72c0bec4bae057aa5201919628bfa286c1f))
-
-- Block destructive SQL statements from merging into main ([`69d7254`](../../commit/69d72548e1056b5f84ad6853c97e029e87a5c15f))
-
 - Audit and harden remediation scripts under scripts/remediation/ ([`329de1c`](../../commit/329de1ccaa0dc51fdfb571e0e82cbfc780847358))
 
 Add four hardened operational scripts with --dry-run, Mainnet guard, structured
@@ -3013,6 +3043,18 @@ Add four hardened operational scripts with --dry-run, Mainnet guard, structured
 
   Closes [#1394](../../issues/1394)
 
+
+- Implement circuit breaker, hot-wallet monitoring, signatures, and auth hardening (Closes [#1125](../../issues/1125), Closes [#1126](../../issues/1126), Closes [#1127](../../issues/1127), Closes [#1128](../../issues/1128)) ([`b23878c`](../../commit/b23878c288437955841523b1ffce7e9a5ea16766))
+
+- Add input sanitization and length limits on market fields ([#1031](../../issues/1031)) ([`2e08a8a`](../../commit/2e08a8a0490b6f195126cac09f532324cd2e9226))
+
+- Conduct formal invariant audit for contract balance vs betting pool and fees ([#1029](../../issues/1029)) ([`9fa74ba`](../../commit/9fa74ba8e5deaf5a707e5604fc91422f18096579))
+
+- Implement CORS and security headers policy (CSP, HSTS, X-Frame-Options) ([#1032](../../issues/1032)) ([`62bdf45`](../../commit/62bdf450f99204761e6218b770a647f4c488c8d1))
+
+- Add slippage protection for user bets placed during rapid odds fluctuations ([#1033](../../issues/1033)) ([`b995e72`](../../commit/b995e72c0bec4bae057aa5201919628bfa286c1f))
+
+- Block destructive SQL statements from merging into main ([`69d7254`](../../commit/69d72548e1056b5f84ad6853c97e029e87a5c15f))
 
 
 ### Simple
