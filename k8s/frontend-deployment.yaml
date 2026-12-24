@@ -6,7 +6,7 @@ metadata:
     app: frontend
     app.kubernetes.io/name: pero-frontend
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
       app: frontend
