@@ -69,6 +69,11 @@ export async function submitExpiredMarket(db, market, deps = {}) {
     if (!(await canResolve())) {
       throw new Error("automated resolution halted by bond escrow audit");
     }
+    if (process.env.ORACLE_DRY_RUN === "true") {
+      console.info(JSON.stringify({ event: "oracle_dry_run", dry_run: true, market_id: market.id, outcome }));
+      await db.query("UPDATE markets SET status = 'open' WHERE id = $1", [market.id]);
+      return false;
+    }
     await submit(market.id, outcome);
     await db.query(
       "UPDATE markets SET status = 'submitted', challenge_deadline = NOW() + make_interval(secs => $2) WHERE id = $1",
