@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Bug Fixes
 
+- Add bounded raw_topics validation guard ([`e6762f4`](../../commit/e6762f4d4d6255b26b8c9e25c6f43f476e1c03f1))
+
+Closes [#1292](../../issues/1292), Closes [#1293](../../issues/1293), Closes [#1294](../../issues/1294), Closes [#1295](../../issues/1295)
+
+
 - Add indexer/scripts/generate-openapi.js referenced by prestart ([`4895d4a`](../../commit/4895d4a24c8e19b71a13c4d5c546cb51405a73fd))
 
 Closes [#1300](../../issues/1300), Closes [#1301](../../issues/1301), Closes [#1302](../../issues/1302), Closes [#1304](../../issues/1304)
@@ -1297,6 +1302,8 @@ Closes [#1385](../../issues/1385)
 
 
 ### Documentation
+
+- Auto-update CHANGELOG.md [skip ci] ([`2374207`](../../commit/2374207746275ef9b0367038308ab606a2ac0883))
 
 - Auto-update CHANGELOG.md [skip ci] ([`2781abf`](../../commit/2781abf2e57080b3d443cbe949aaf541f2e1f3ee))
 
