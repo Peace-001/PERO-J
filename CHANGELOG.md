@@ -1278,6 +1278,8 @@ Closes [#1385](../../issues/1385)
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`6152982`](../../commit/61529821a6b7ed6ece68c49e3326076f0dc3cd2f))
+
 - Auto-update CHANGELOG.md [skip ci] ([`dfbd009`](../../commit/dfbd00900e6b33a3024b3eb2b4616f646aaefb81))
 
 - Auto-update CHANGELOG.md [skip ci] ([`30bbaf7`](../../commit/30bbaf7c436533a57a2c525a5669b2463174e0e3))
@@ -2697,6 +2699,11 @@ Closes [#1382](../../issues/1382)
 
 
 ### Performance
+
+- Add response compression eligibility and body cap helper ([`b3a7de7`](../../commit/b3a7de7a18739345b30abec5d08823c545e46ba4))
+
+Closes [#1303](../../issues/1303), Closes [#1305](../../issues/1305), Closes [#1306](../../issues/1306), Closes [#1307](../../issues/1307)
+
 
 - Add chunked ledger range fetching and SIGINT checkpoint flush to backfill.js ([`8425c98`](../../commit/8425c9861a2de10ef7d992c5b5ef0468bdb84200))
 
