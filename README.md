@@ -24,6 +24,10 @@ PERO-J decodes contract calls on the fly using an ABI-like metadata registry, tu
 
 ## Architecture
 
+> 📐 **New here?** Start with the [Architecture Guide](docs/ARCHITECTURE.md) — it
+> contains Mermaid diagrams of the full system, the end-to-end event/oracle
+> data flow, Redis channels, and the canonical port table.
+
 ```
 ┌─────────────────────────────────────────────────────────┐
 │  PERO-J RPC / Horizon                                  │
@@ -585,6 +589,7 @@ PRs welcome. Please open an issue first for large changes.
 
 ## Documentation
 
+- [Architecture Overview](docs/ARCHITECTURE.md) — system diagrams, data flow, ports
 - [REST API Reference](docs/rest-api.md)
 - [Register Contract Guide](docs/register-contract.md)
 - [Bonds, Challenge Windows & Slashing Rules](docs/bonds-challenge-slashing.md)

@@ -2,7 +2,32 @@
 
 Thanks for your interest in contributing! This document describes the process for opening issues and submitting pull requests.
 
+## Architecture Overview
+
+For a high-level view of how the Soroban contracts, indexer/API, PostgreSQL, Redis, oracle daemon, status page, and React frontend fit together—including data flow, port assignments, and Redis channels—see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Local Development Setup
+
+Run the one-command setup script to verify your toolchain (`node >= 20`, `rustc`, the `wasm32-unknown-unknown` target, and `docker`), create `.env` from `.env.example` if needed, and install dependencies:
+
+```bash
+./scripts/dev-setup.sh
+```
+
+The script reports any missing tools with install links so you can fix them before continuing.
+
+### Local Git Hooks (optional)
+
+Enable the repository's lightweight hooks to catch common issues before you push:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The `.githooks/pre-commit` hook checks for unresolved Git conflict markers (`<<<<<<<`, `=======`, `>>>>>>>`), runs `scripts/lint-migrations.js` when `indexer/migrations/` changes, and runs `cargo fmt --check` when `contracts/` changes. To disable the hooks, run `git config --unset core.hooksPath`.
+
 ## Reporting Issues
+=======
 
 Before opening a new issue, please search existing issues to avoid duplicates. When opening an issue, use the appropriate issue template if one is available (see `.github/ISSUE_TEMPLATE/`). Include a clear description, steps to reproduce, expected vs. actual behavior, and your environment where relevant.
 
