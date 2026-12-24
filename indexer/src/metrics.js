@@ -30,6 +30,8 @@ export function resetMetrics() {
   counters.clear();
   histograms.clear();
   gauges.clear();
+  indexerLagLedgers = 0;
+  registerIndexerMetrics();
 }
 
 // ---- Histograms and gauges (issue #1152) ----
@@ -52,6 +54,37 @@ export function addCounter(name, help, labels = {}, n = 1) {
   const key = labelKey(labels);
   c.values.set(key, (c.values.get(key) ?? 0) + n);
   counters.set(name, c);
+}
+
+export function recordIndexerLag(lag) {
+  if (!Number.isSafeInteger(lag) || lag < 0) {
+    throw new RangeError("Indexer ledger lag must be a non-negative safe integer");
+  }
+  indexerLagLedgers = lag;
+}
+
+export function recordProcessedEvents(count = 1) {
+  addCounter(
+    INDEXER_METRICS.processedEvents.name,
+    INDEXER_METRICS.processedEvents.help,
+    {},
+    count,
+  );
+}
+
+export function recordIndexerError() {
+  addCounter(INDEXER_METRICS.errors.name, INDEXER_METRICS.errors.help);
+}
+
+/** Count one outbound RPC call and rethrow failures after recording them. */
+export async function trackRpcRequest(request) {
+  addCounter(INDEXER_METRICS.rpcRequests.name, INDEXER_METRICS.rpcRequests.help);
+  try {
+    return await request();
+  } catch (error) {
+    addCounter(INDEXER_METRICS.rpcErrors.name, INDEXER_METRICS.rpcErrors.help);
+    throw error;
+  }
 }
 
 /** Record `value` (seconds) in a labelled histogram with cumulative buckets. */
@@ -130,3 +163,5 @@ function renderHistogramsAndGauges() {
   }
   return out;
 }
+
+registerIndexerMetrics();

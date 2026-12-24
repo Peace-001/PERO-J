@@ -16,7 +16,7 @@ groups:
           action: "Inspect indexer logs, verify database connection pool status, and restart indexer if stalled."
 
       - alert: RPCHighErrorRate
-        expr: rate(rpc_errors_total[5m]) > 0.05
+        expr: rate(rpc_errors_total[5m]) / clamp_min(rate(rpc_requests_total[5m]), 1) > 0.05
         for: 2m
         labels:
           severity: high
@@ -24,7 +24,7 @@ groups:
           tier: infrastructure
         annotations:
           summary: "High RPC failure burst detected"
-          description: "Stellar RPC error rate is {{ $value | humanizePercentage }} (>0.05) over the last 5 minutes."
+          description: "Stellar RPC error rate is {{ $value | humanizePercentage }} (>5%) over the last 5 minutes."
           dashboard_url: "https://grafana.peroj.network/d/rpc-health"
           runbook_url: "https://github.com/john2ydep2-gt/PERO-J/blob/main/docs/ORACLE_ADAPTER_FRESHNESS.md"
           action: "Check Stellar RPC endpoint status, monitor rate limits, and failover to backup RPC provider."
