@@ -166,6 +166,26 @@ Closes [#1366](../../issues/1366)
 Closes [#1383](../../issues/1383)
 
 
+- [#1335](../../issues/1335) fix(indexer): wire DLQ retry worker, drift detector, and reor ([`318e59f`](../../commit/318e59fb3e2c314100fdb0ce3e97b9d8ecf86d96))
+
+Closes [#1335](../../issues/1335)
+
+
+- [#1334](../../issues/1334) refactor(indexer): unify duplicate indexer/src/indexer.js, ev ([`be0864f`](../../commit/be0864f76c76c550c6fc868d380979e0a0ca62ec))
+
+Closes [#1334](../../issues/1334)
+
+
+- [#1329](../../issues/1329) fix(frontend): sync ReferralsPage with connected wallet addre ([`85759c9`](../../commit/85759c99ab4e58616bc66aef2e46e78e03b554bd))
+
+Closes [#1329](../../issues/1329)
+
+
+- [#1328](../../issues/1328) fix(frontend): replace hardcoded testnet Stellar Expert URLs ([`1be61fc`](../../commit/1be61fcdf828c1974753a863c5ba7f765cf81b0a))
+
+Closes [#1328](../../issues/1328)
+
+
 - [#1207](../../issues/1207) security: add input sanitization and length limits on market ([`2fc32ab`](../../commit/2fc32abbc58e9b76ba1774d0305908af7c8df3da))
 
 Closes [#1207](../../issues/1207)
@@ -1277,6 +1297,8 @@ Closes [#1385](../../issues/1385)
 
 
 ### Documentation
+
+- Auto-update CHANGELOG.md [skip ci] ([`2781abf`](../../commit/2781abf2e57080b3d443cbe949aaf541f2e1f3ee))
 
 - Auto-update CHANGELOG.md [skip ci] ([`91c0711`](../../commit/91c0711e0bdca11bb2c22d93294727060d8e9665))
 
@@ -2728,6 +2750,8 @@ Closes [#1303](../../issues/1303), Closes [#1305](../../issues/1305), Closes [#1
     (batched RPC calls, checkpoint resume without duplicates, per-batch flush)
 
 
+- Add LRU eviction bounds and hit/miss metrics to abiCache.js and sep41Metadata.js ([`d5032a1`](../../commit/d5032a12fa9face52cc99e0ff96f4567fb38bba2))
+
 - Paginate market bettor queries ([`7845253`](../../commit/7845253eef0994772817d3c9123a54c728df99b8))
 
 - Add mv_leaderboard_ranks materialized view and refresh ([#1164](../../issues/1164)) ([`fee4ec7`](../../commit/fee4ec7958a1dff4cdc500acf1130554184ae2e2))
@@ -2740,8 +2764,6 @@ Closes [#1303](../../issues/1303), Closes [#1305](../../issues/1305), Closes [#1
 
 Closes [#988](../../issues/988)
 
-
-- Add LRU eviction bounds and hit/miss metrics to abiCache.js and sep41Metadata.js ([`d5032a1`](../../commit/d5032a12fa9face52cc99e0ff96f4567fb38bba2))
 
 
 ### Refactoring
