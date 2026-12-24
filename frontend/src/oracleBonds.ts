@@ -1,3 +1,5 @@
+import { stellarExpertTxUrl as buildStellarExpertTxUrl } from "./lib/explorerLinks";
+
 export type OracleBondRole = "submitter" | "challenger";
 
 export type OracleBondStatus = "escrowed" | "returned" | "slashed";
@@ -73,8 +75,7 @@ export function bondStatusLabel(bond: OracleBond): string {
 }
 
 export function stellarExpertTxUrl(txHash: string): string {
-  const network = import.meta.env.VITE_STELLAR_NETWORK === "public" ? "public" : "testnet";
-  return `https://stellar.expert/explorer/${network}/tx/${encodeURIComponent(txHash)}`;
+  return buildStellarExpertTxUrl(txHash);
 }
 
 export function shortenTxHash(txHash: string): string {

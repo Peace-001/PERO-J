@@ -38,6 +38,7 @@ const START_LEDGER = Number(process.env.START_LEDGER || 0);
 const POLL_MS = resolvePollMs();
 const LEADERBOARD_REFRESH_MS = 60_000;
 const RPC_ERROR_THRESHOLD = 3;
+const REORG_CHECK_MS = Number(process.env.REORG_CHECK_MS || 30_000);
 
 /**
  * Advisory lock id for the single active writer. Only the instance holding
@@ -277,12 +278,54 @@ export function isExplorerUpdateEvent(ev) {
 
 let shuttingDown = false;
 
-function gracefulShutdown() {
+/**
+ * Start background write workers. Only called while this instance holds
+ * INDEXER_LOCK_ID so standby instances never run them.
+ */
+function startBackgroundWorkers() {
+  stopDlqRetryWorker = startDlqRetryWorker();
+  stopDriftDetector = startDriftDetector();
+  stopBondEscrowWorker = startBondEscrowWorker();
+  reorgInterval = setInterval(async () => {
+    if (shuttingDown) {
+      return;
+    }
+    try {
+      const forkLedger = await detectReorg(rpc);
+      if (forkLedger) {
+        await rollbackFromFork(forkLedger);
+      }
+    } catch (err) {
+      console.error("[reorg] detection failed:", err.message);
+    }
+  }, REORG_CHECK_MS);
+}
+
+function stopBackgroundWorkers() {
+  stopDlqRetryWorker?.();
+  stopDriftDetector?.();
+  stopBondEscrowWorker?.();
+  if (reorgInterval) {
+    clearInterval(reorgInterval);
+    reorgInterval = undefined;
+  }
+}
+
+async function gracefulShutdown() {
   if (shuttingDown) {
     return;
   }
   shuttingDown = true;
   console.log("Shutdown signal received, finishing current iteration…");
+  try {
+    if (inFlightLedger) {
+      await inFlightLedger;
+    }
+  } catch (err) {
+    console.error("Error while awaiting in-flight ledger during shutdown:", err.message);
+  }
+  await releaseAdvisoryLock(INDEXER_LOCK_ID);
+  await db.close();
 }
 
 process.on("SIGTERM", gracefulShutdown);
