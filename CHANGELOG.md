@@ -167,6 +167,52 @@ Closes [#993](../../issues/993)
   Closes [#1034](../../issues/1034)
 
 
+- Account for base reserves and liabilities in walletMonitor.js ([`fac0976`](../../commit/fac097658d50f290855fcd59c23bdf70eae3fdea))
+
+The previous approach compared raw nativeBalance.balance against minFloorXlm.
+  On Stellar, two deductions reduce what can actually be spent:
+
+    1. Minimum base reserve:
+         (2 + subentry_count + num_sponsoring - num_sponsored) × 0.5 XLM
+       Accounts with many subentries (trustlines, offers, signers) lock a
+       significant amount, causing op_underfunded on bond transactions even
+       when the monitor reported isLow: false.
+
+    2. Selling liabilities:
+       XLM committed to open DEX offers is unavailable for fee payments.
+
+  Changes
+  ───────
+  - oracle/src/walletMonitor.js (new)
+    • parseStroops(): converts Horizon 7-decimal strings to BigInt stroops,
+      avoiding all floating-point rounding.
+    • formatXlm(): formats stroop BigInts back to 7-decimal XLM strings.
+    • computeMinReserveStroops(): implements the full Stellar reserve formula
+      including num_sponsoring / num_sponsored (protocol 15).
+    • findNativeBalance(): locates the native entry in account.balances.
+    • checkHotWalletBalance({ address, minFloorXlm, fetchAccount,
+        baseReserveStroops? }):
+      — fetches the account via the injected fetchAccount function
+      — computes reservedBalance = minReserve + sellingLiabilities
+      — computes spendableBalance = total - reserved (clamped to 0)
+      — returns { totalBalance, reservedBalance, spendableBalance,
+                  minFloor, isLow }
+      — accepts an optional baseReserveStroops override for private networks
+
+  - oracle/test/walletMonitor.test.js (new)
+    39 unit tests covering:
+    • parseStroops: Horizon strings, padding, truncation, no-decimal, errors
+    • formatXlm: round-trip, zero, negative, 1 stroop
+    • computeMinReserveStroops: base formula, sponsoring, sponsored, edge cases
+    • findNativeBalance: found, missing, non-array
+    • checkHotWalletBalance: motivating case (55 XLM / 10 subentries / 20 XLM
+      liabilities → 29 XLM spendable, isLow: true for floor=30), boundary
+      (floor=29 → isLow: false), clamp, custom baseReserveStroops, BigInt
+      drift test, error paths
+
+  Closes [#1354](../../issues/1354)
+
+
 - [#818](../../issues/818) make database connection pool size configurable via DATABASE_POOL_SIZE ([`91ac58f`](../../commit/91ac58f14f1b1efa80b82caafc2992d092690d45))
 
 - [#747](../../issues/747) `get_events()` must cap `limit` to prevent CPU exhaustion ([`58139bf`](../../commit/58139bfb29c0e0cddc1af6f34af9566a4ccb5a11))
@@ -1124,6 +1170,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 
 ### Documentation
+
+- Auto-update CHANGELOG.md [skip ci] ([`d953254`](../../commit/d95325459f94672c9d9941406ac7a750167609c2))
 
 - Auto-update CHANGELOG.md [skip ci] ([`1498800`](../../commit/14988004bfa894afc9dbcd906cc709cfa7b07d31))
 
