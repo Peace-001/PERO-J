@@ -94,6 +94,11 @@ Closes [#1369](../../issues/1369)
 Closes [#1366](../../issues/1366)
 
 
+- Cover the workspace in Makefile targets ([#1383](../../issues/1383)) ([`e52ac2b`](../../commit/e52ac2b73e36178d4bdea8d9c7fa2b92040ef269))
+
+Closes [#1383](../../issues/1383)
+
+
 - [#1207](../../issues/1207) security: add input sanitization and length limits on market ([`2fc32ab`](../../commit/2fc32abbc58e9b76ba1774d0305908af7c8df3da))
 
 Closes [#1207](../../issues/1207)
@@ -1187,6 +1192,11 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### CI / CD
 
+- Validate infrastructure configuration ([#1385](../../issues/1385)) ([`16af3be`](../../commit/16af3be5c8e29ce741a81e2f5dc2b58d80c51a3d))
+
+Closes [#1385](../../issues/1385)
+
+
 - Verify Soroban WASM and staging deployments ([`676f1bd`](../../commit/676f1bd189e2d5193e634034298f6450500b01d3))
 
 - Add cargo audit, npm audit, and dependabot vulnerability scanning ([`fe9d9c1`](../../commit/fe9d9c1174ed4e5537080b803c28984782c24bff))
@@ -1195,6 +1205,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 
 ### Documentation
+
+- Auto-update CHANGELOG.md [skip ci] ([`49d249d`](../../commit/49d249d974e3fdafef29c3c922dc7c21d283fd61))
 
 - Auto-update CHANGELOG.md [skip ci] ([`9d1ab83`](../../commit/9d1ab83bfa425fec130669be6711615d6ee53b15))
 
@@ -2559,6 +2571,11 @@ Closes [#3](../../issues/3) — Parse ScVal Types to Native JavaScript Types
 
 ### Miscellaneous
 
+- Align Stellar SDK versions ([#1382](../../issues/1382)) ([`9da7ff6`](../../commit/9da7ff6adb53216e0028f7c192f0a3ced7f2e284))
+
+Closes [#1382](../../issues/1382)
+
+
 - Finalize issue [#752](../../issues/752)-[#755](../../issues/755) fix tracking ([`02d8e36`](../../commit/02d8e36ab30abe8437a82e9815e39f02056d1938))
 
 - Resolve maintenance issues 372 through 375 ([`bba5bb7`](../../commit/bba5bb70d9af7c6d34d3ea26cd144952dcd01a2f))
@@ -2638,6 +2655,11 @@ Add BaseAdapter (token bucket, timeouts, bounded retries) and an
 
 
 ### Testing
+
+- Expand staging smoke coverage ([#1384](../../issues/1384)) ([`faaee9f`](../../commit/faaee9f935fdfe9f8adeaa8a98c74674ae2c8da6))
+
+Closes [#1384](../../issues/1384)
+
 
 - Cover provider outages and schema breaks ([`e039c96`](../../commit/e039c960cf38fff695cf830cef13d3c3e013231d))
 
