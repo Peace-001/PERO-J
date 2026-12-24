@@ -1,5 +1,5 @@
 import http from "node:http";
-import pg from "pg";
+import { createConnectionPool } from "../../db/connection.js";
 import {
   getCouncilInactivityConfig,
   startCouncilInactivityMonitor,
@@ -18,10 +18,7 @@ const FINALIZE_POLL_MS = Number(process.env.ORACLE_FINALIZE_POLL_MS) || 60_000;
 const HEARTBEAT_MS = Number(process.env.ORACLE_HEARTBEAT_MS) || 60_000;
 const HEALTH_PORT = Number(process.env.ORACLE_HEALTH_PORT) || 9101;
 
-const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: 5,
-});
+const pool = createConnectionPool("oracle");
 
 export const metrics = {
   startedAt: Date.now(),

@@ -1374,6 +1374,32 @@ export const db = {
     return rows[0];
   },
 
+  async isNonceConsumed(providerId, nonce) {
+    const { rowCount } = await pool.query(
+      "SELECT 1 FROM oracle_consumed_nonces WHERE provider_id = $1 AND nonce = $2 LIMIT 1",
+      [providerId, nonce],
+    );
+    return rowCount > 0;
+  },
+
+  async recordOracleNonce({ provider_id, nonce, market_id, chain_id, timestamp }) {
+    const { rows } = await pool.query(
+      `INSERT INTO oracle_consumed_nonces
+         (provider_id, nonce, market_id, chain_id, domain_separator, signed_at)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [provider_id, nonce, market_id, chain_id, "PERO-J_ORACLE_ATTESTATION_V1", timestamp],
+    );
+    return rows[0];
+  },
+
+  async pruneExpiredOracleNonces(retentionHours = 24) {
+    const { rows } = await pool.query(
+      "SELECT prune_expired_oracle_nonces($1) AS deleted_count",
+      [retentionHours],
+    );
+    return Number(rows[0]?.deleted_count ?? 0);
+  },
+
   /**
    * Execute a raw query (for testing or advanced use).
    * @param {string} text

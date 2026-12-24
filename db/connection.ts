@@ -1,6 +1,7 @@
+import fs from "node:fs";
 import pg, { Pool, PoolConfig } from "pg";
 
-export type ServiceType = "backend" | "indexer";
+export type ServiceType = "backend" | "indexer" | "oracle";
 
 export interface PoolMetrics {
   totalCount: number;
@@ -28,7 +29,7 @@ export function getPoolConfig(
   serviceType: ServiceType = "backend",
   overrides: TunedPoolOptions = {}
 ): PoolConfig {
-  const defaultMax = serviceType === "backend" ? 25 : 10;
+  const defaultMax = serviceType === "backend" ? 25 : serviceType === "oracle" ? 5 : 10;
   const envPoolSize = process.env.DATABASE_POOL_SIZE
     ? Number(process.env.DATABASE_POOL_SIZE)
     : undefined;
@@ -37,11 +38,27 @@ export function getPoolConfig(
     overrides.max ??
     (envPoolSize && !Number.isNaN(envPoolSize) ? envPoolSize : defaultMax);
 
+  const sslMode = (process.env.DATABASE_SSL ?? "false").toLowerCase();
+  if (!["false", "true", "require", "verify-full"].includes(sslMode)) {
+    throw new Error("DATABASE_SSL must be false, true, require, or verify-full");
+  }
+  const ssl = ["true", "require", "verify-full"].includes(sslMode)
+    ? {
+        rejectUnauthorized: sslMode === "verify-full",
+        ...(process.env.DATABASE_CA_CERT
+          ? { ca: fs.readFileSync(process.env.DATABASE_CA_CERT, "utf8") }
+          : {}),
+      }
+    : undefined;
+
   return {
     connectionString: overrides.connectionString ?? process.env.DATABASE_URL,
     max,
     idleTimeoutMillis: overrides.idleTimeoutMillis ?? 30000,
     connectionTimeoutMillis: overrides.connectionTimeoutMillis ?? 5000,
+    statement_timeout: overrides.statement_timeout ?? (Number(process.env.DATABASE_STATEMENT_TIMEOUT_MS) || 15000),
+    application_name: overrides.application_name ?? `pero-j-${serviceType}`,
+    ssl: overrides.ssl ?? ssl,
     ...overrides,
   };
 }
@@ -83,29 +100,6 @@ export function getPoolMetrics(pool: Pool, configuredMax?: number): PoolMetrics 
     max,
     isHealthy,
   };
-}
-
-/**
- * Ensures the consumed-nonce table used for oracle replay protection exists.
- *
- * The unique constraint on `(provider_id, nonce)` guarantees that an identical
- * signed payload can only ever be consumed once, so replays are rejected at the
- * database level even under concurrent submissions.
- */
-export async function ensureOracleNonceTable(pool: Pool): Promise<void> {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS oracle_consumed_nonces (
-      id BIGSERIAL PRIMARY KEY,
-      provider_id TEXT NOT NULL,
-      nonce TEXT NOT NULL,
-      market_id TEXT NOT NULL,
-      chain_id BIGINT NOT NULL,
-      domain_separator TEXT NOT NULL,
-      signed_at TIMESTAMPTZ NOT NULL,
-      consumed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      CONSTRAINT oracle_consumed_nonces_provider_nonce_key UNIQUE (provider_id, nonce)
-    )
-  `);
 }
 
 export default createConnectionPool;

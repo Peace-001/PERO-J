@@ -55,7 +55,7 @@ export async function retryDlqBatch(
       const delayMs = BASE_BACKOFF_MS * 2 ** row.retry_count;
       await db.query(
         `UPDATE dlq_events
-            SET retry_count = $2, error = $3, stack = $4,
+            SET retry_count = $2, error_message = $3, stack = $4,
                 next_retry_at = NOW() + ($5 * INTERVAL '1 millisecond')
           WHERE id = $1`,
         [row.id, retries, err.message, err.stack ?? null, delayMs],
