@@ -287,6 +287,7 @@ const migrations = [
         alerted    BOOLEAN NOT NULL DEFAULT FALSE,
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+    `,
   },
   {
     id: 16,
@@ -309,6 +310,25 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_markets_challenge_deadline
         ON markets(challenge_deadline) WHERE status IN ('submitted', 'finalizing');
 
+    `,
+  },
+  {
+    id: 18,
+    name: "council_votes_for_observability",
+    sql: `
+      CREATE TABLE IF NOT EXISTS council_votes (
+        id SERIAL PRIMARY KEY,
+        market_id TEXT NOT NULL REFERENCES markets(id) ON DELETE RESTRICT,
+        voter_address VARCHAR(56) NOT NULL,
+        outcome BOOLEAN NOT NULL,
+        source TEXT NOT NULL DEFAULT 'on_chain' CHECK (source IN ('on_chain', 'off_chain')),
+        voted_at TIMESTAMPTZ NOT NULL,
+        tx_hash VARCHAR(64),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT council_votes_market_voter_key UNIQUE (market_id, voter_address),
+        CONSTRAINT council_votes_on_chain_tx_hash CHECK (source <> 'on_chain' OR tx_hash IS NOT NULL)
+      );
+      CREATE INDEX IF NOT EXISTS idx_council_votes_market ON council_votes (market_id);
     `,
   },
 ];

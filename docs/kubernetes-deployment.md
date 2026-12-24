@@ -6,6 +6,10 @@ This guide details how to deploy PERO-J (Soroban Smart Block Explorer) indexer a
 
 All Kubernetes resources are located in the `k8s/` directory:
 
+- `k8s/base/`: shared workloads and defaults.
+- `k8s/overlays/staging/`: Stellar Testnet configuration.
+- `k8s/overlays/mainnet/`: Stellar Public configuration and isolated namespace.
+
 - `k8s/configmap.yaml`: ConfigMap (`pero-config`) holding non-sensitive configuration values.
 - `k8s/secret.yaml`: Secret template (`pero-secrets`) holding database connection strings.
 - `k8s/indexer-deployment.yaml`: Deployment and Service manifests for the backend indexer.
@@ -51,7 +55,7 @@ The indexer container exposes two health endpoints:
 
 2. **Apply Manifests**:
    ```bash
-   kubectl apply -f k8s/
+   kubectl apply -k k8s/overlays/staging
    ```
 
 3. **Verify Deployment**:
