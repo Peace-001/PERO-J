@@ -1110,6 +1110,8 @@ Issue [#118](../../issues/118) — Contract admin key management
 
 ### Documentation
 
+- Auto-update CHANGELOG.md [skip ci] ([`0e781f3`](../../commit/0e781f3f5c5f306923ef08f14c7a6a56600c4904))
+
 - Add oracle adapter contribution guidance ([`2861354`](../../commit/28613547112de02f8ad764c405b82e7a6db5d044))
 
 - Auto-update CHANGELOG.md [skip ci] ([`5646f5f`](../../commit/5646f5fe76e62b4590b2fa1406eb99a850168a6c))
@@ -2866,6 +2868,8 @@ Bumps [lru-cache](https://github.com/isaacs/node-lru-cache) from 11.0.2 to 11.5.
 
 
 ### Simple
+
+- Batch fix 4 issues ([`a77c28d`](../../commit/a77c28d1f72875396d5aa7eaab07a8ec3d33ad33))
 
 - Batch fix 3 issues ([`56b9c14`](../../commit/56b9c14da5ba4eda35acbc4fd687ede84a726c14))
 
