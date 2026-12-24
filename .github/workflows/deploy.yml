@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   deploy:
+    needs: [contract-tests, indexer-tests]
+    environment: mainnet
     if: startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     env:
@@ -25,8 +27,15 @@ jobs:
       - name: Install Stellar CLI
         run: cargo install stellar-cli --locked
 
-      - name: Build contract WASM
-        run: cargo build --target wasm32-unknown-unknown --release -p soroban-explorer-contract
+      - name: Build and optimize contract WASM
+        run: |
+          cargo build --target wasm32-unknown-unknown --release -p soroban-explorer-contract
+          stellar contract optimize --wasm target/wasm32-unknown-unknown/release/soroban_explorer_contract.wasm
+          test "$(stat -c%s target/wasm32-unknown-unknown/release/soroban_explorer_contract.optimized.wasm)" -lt 65536
+          sha256sum target/wasm32-unknown-unknown/release/soroban_explorer_contract.optimized.wasm
+
+      - name: Validate Stellar asset metadata
+        run: node scripts/validate-stellar-toml.mjs --release
 
       - name: Configure deployer identity
         run: stellar keys add deployer --secret-key "$STELLAR_SECRET_KEY"
@@ -36,20 +45,34 @@ jobs:
         run: |
           test -n "$STELLAR_SECRET_KEY"
           contract_id=$(stellar contract deploy \
-            --wasm target/wasm32-unknown-unknown/release/soroban_explorer_contract.wasm \
+            --wasm target/wasm32-unknown-unknown/release/soroban_explorer_contract.optimized.wasm \
             --source deployer \
             --network mainnet)
+          wasm_hash=$(sha256sum target/wasm32-unknown-unknown/release/soroban_explorer_contract.optimized.wasm | cut -d' ' -f1)
           echo "contract_id=$contract_id" >> "$GITHUB_OUTPUT"
+          echo "wasm_hash=$wasm_hash" >> "$GITHUB_OUTPUT"
 
       - name: Add contract ID to release notes
         env:
           GH_TOKEN: ${{ github.token }}
           CONTRACT_ID: ${{ steps.deploy.outputs.contract_id }}
+          WASM_HASH: ${{ steps.deploy.outputs.wasm_hash }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           notes=$(gh release view "$RELEASE_TAG" --json body --jq .body)
           notes="$notes"$'\n\nMainnet contract ID: '
-          gh release edit "$RELEASE_TAG" --notes "$notes$CONTRACT_ID"
+          notes="$notes$CONTRACT_ID"$'\nOptimized WASM SHA-256: '
+          gh release edit "$RELEASE_TAG" --notes "$notes$WASM_HASH"
+
+  contract-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Test workspace contracts
+        run: cargo test --workspace
 
   indexer-tests:
     runs-on: ubuntu-latest

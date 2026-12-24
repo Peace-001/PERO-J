@@ -89,9 +89,10 @@ async function rotateDatabase(config: RotationConfig): Promise<RotationResult> {
 
   await withAdminClient(config, async (client) => {
     // Rotate the standby user first so the active connection pool is untouched.
-    await client.query(`ALTER ROLE ${quoteIdent(standbyUser)} WITH PASSWORD $1`, [
-      newPassword,
-    ]);
+    const escapedPassword = newPassword.replaceAll("'", "''");
+    await client.query(
+      `ALTER ROLE ${quoteIdent(standbyUser)} WITH PASSWORD '${escapedPassword}'`,
+    );
   });
 
   // Verify the new credentials before flipping the active user.

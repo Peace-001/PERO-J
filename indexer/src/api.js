@@ -18,7 +18,7 @@ import { marketCacheManager } from "./cache-manager.js";
 import { BET_PLACED_CHANNEL } from "./cache-manager.js";
 import { publish } from "./redis.js";
 import { bondEscrowWorker } from "./bond-escrow-worker.js";
-import { renderMetrics } from "./metrics.js";
+import { clearGauge, renderMetrics, setGauge } from "./metrics.js";
 import { securityHeaders } from "./middleware/securityHeaders.js";
 import { createCorsMiddleware } from "./middleware/cors.js";
 import { registerOracleRoutes } from "./oracle.js";
@@ -224,6 +224,44 @@ function normalizeSubmissionId(value) {
   return value.replace(/^0+(?=\d)/, "");
 }
 
+async function refreshOperationalGauges() {
+  clearGauge("pero_market_open_past_expiry_hours");
+  clearGauge("pero_dispute_escalated_hours");
+  clearGauge("pero_dispute_council_votes");
+  try {
+    const { rows } = await db.query(
+      `SELECT id, EXTRACT(EPOCH FROM (NOW() - ends_at)) / 3600 AS elapsed_hours
+       FROM markets WHERE status = 'open' AND ends_at IS NOT NULL AND ends_at < NOW()`,
+    );
+    for (const row of rows) {
+      setGauge("pero_market_open_past_expiry_hours", "Hours an open market is past expiry", {
+        market_id: String(row.id),
+      }, Number(row.elapsed_hours));
+    }
+  } catch (err) {
+    console.warn("[metrics] market alert gauges unavailable:", err.message);
+  }
+  try {
+    const { rows } = await db.query(
+      `SELECT d.id::text AS dispute_id,
+              EXTRACT(EPOCH FROM (NOW() - d.created_at)) / 3600 AS elapsed_hours,
+              COUNT(v.id)::int AS votes_cast
+       FROM oracle_disputes d LEFT JOIN council_votes v ON v.market_id = d.market_id
+       GROUP BY d.id, d.created_at`,
+    );
+    for (const row of rows) {
+      setGauge("pero_dispute_escalated_hours", "Hours since dispute escalation", {
+        dispute_id: row.dispute_id,
+      }, Number(row.elapsed_hours));
+      setGauge("pero_dispute_council_votes", "Council votes recorded for a dispute", {
+        dispute_id: row.dispute_id,
+      }, Number(row.votes_cast));
+    }
+  } catch (err) {
+    console.warn("[metrics] council alert gauges unavailable:", err.message);
+  }
+}
+
 export function createApp() {
   marketCacheManager.start();
   const app = express();
@@ -234,7 +272,8 @@ export function createApp() {
   app.use(createCorsMiddleware());
   app.use(express.json());
 
-  app.get("/metrics", (_req, res) => {
+  app.get("/metrics", async (_req, res) => {
+    await refreshOperationalGauges();
     res.type("text/plain; version=0.0.4").send(renderMetrics());
   });
 

@@ -1,5 +1,5 @@
 import http from "node:http";
-import pg from "pg";
+import { createConnectionPool } from "../../db/connection.js";
 import {
   getCouncilInactivityConfig,
   startCouncilInactivityMonitor,
@@ -18,13 +18,11 @@ const FINALIZE_POLL_MS = Number(process.env.ORACLE_FINALIZE_POLL_MS) || 60_000;
 const HEARTBEAT_MS = Number(process.env.ORACLE_HEARTBEAT_MS) || 60_000;
 const HEALTH_PORT = Number(process.env.ORACLE_HEALTH_PORT) || 9101;
 
-const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
-  max: 5,
-});
+const pool = createConnectionPool("oracle");
 
 export const metrics = {
   startedAt: Date.now(),
+  oracleDryRunMode: process.env.ORACLE_DRY_RUN === "true" ? 1 : 0,
   lastPollAt: null,
   polls: 0,
   pollErrors: 0,
@@ -71,6 +69,10 @@ export async function finalizeOnce(
   db = pool,
   finalizeAll = finalizeUncontestedMarkets,
 ) {
+  if (process.env.ORACLE_DRY_RUN === "true") {
+    metrics.lastFinalizeAt = Date.now();
+    return;
+  }
   const { finalized, failed } = await finalizeAll(db);
   metrics.marketsFinalized += finalized;
   metrics.finalizeErrors += failed;
@@ -144,7 +146,10 @@ async function run() {
   const server = http
     .createServer((req, res) => {
       res.setHeader("Content-Type", "application/json");
-      if (req.url === "/health") {
+      if (req.url === "/metrics") {
+        res.setHeader("Content-Type", "text/plain; version=0.0.4");
+        res.end(`oracle_dry_run_mode ${metrics.oracleDryRunMode}\n`);
+      } else if (req.url === "/health") {
         res.end(JSON.stringify({
             status: "ok",
             ...metrics,

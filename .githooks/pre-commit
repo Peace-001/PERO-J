@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+#
+# Pre-commit hook: blocks unresolved Git conflict markers, lints staged
+# migrations, and verifies Rust formatting for staged contract changes.
+#
+# Opt in with:
+#   git config core.hooksPath .githooks
+
+set -euo pipefail
+
+# Resolve repository root so the hook works regardless of cwd.
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+# ---------------------------------------------------------------------------
+# 1. Unresolved Git conflict markers
+# ---------------------------------------------------------------------------
+echo "==> Checking staged files for unresolved Git conflict markers..."
+
+CONFLICT_MARKERS='^(<<<<<<<|=======|>>>>>>>)'
+
+# Only inspect files that are added/modified/renamed and not deleted.
+STAGED_FILES="$(git diff --cached --name-only --diff-filter=ACMR)"
+
+conflict_found=0
+if [ -n "$STAGED_FILES" ]; then
+  while IFS= read -r file; do
+    [ -z "$file" ] && continue
+    # Skip binary files.
+    if git diff --cached --numstat -- "$file" | grep -q '^-'; then
+      continue
+    fi
+    # Search the staged (index) content, not the working tree.
+    if git show ":$file" 2>/dev/null | grep -nE "$CONFLICT_MARKERS" >/dev/null 2>&1; then
+      echo "ERROR: unresolved Git conflict marker found in: $file"
+      git show ":$file" 2>/dev/null | grep -nE "$CONFLICT_MARKERS" | sed 's/^/    /'
+      conflict_found=1
+    fi
+  done <<< "$STAGED_FILES"
+fi
+
+if [ "$conflict_found" -ne 0 ]; then
+  echo ""
+  echo "Commit blocked: resolve the conflict markers above and re-stage the files."
+  exit 1
+fi
+
+echo "    OK: no conflict markers found."
+
+# ---------------------------------------------------------------------------
+# 2. Migration linting when indexer/migrations/ changes
+# ---------------------------------------------------------------------------
+MIGRATION_FILES="$(git diff --cached --name-only --diff-filter=ACMR -- 'indexer/migrations/')"
+
+if [ -n "$MIGRATION_FILES" ]; then
+  echo "==> Migration files staged; running scripts/lint-migrations.js..."
+  if [ ! -f "scripts/lint-migrations.js" ]; then
+    echo "ERROR: scripts/lint-migrations.js not found; cannot lint migrations."
+    exit 1
+  fi
+  if command -v node >/dev/null 2>&1; then
+    node scripts/lint-migrations.js
+  else
+    echo "ERROR: node is required to lint migrations. Install Node.js >= 20."
+    exit 1
+  fi
+  echo "    OK: migrations linted."
+fi
+
+# ---------------------------------------------------------------------------
+# 3. Rust formatting when contracts/ changes
+# ---------------------------------------------------------------------------
+CONTRACT_FILES="$(git diff --cached --name-only --diff-filter=ACMR -- 'contracts/')"
+
+if [ -n "$CONTRACT_FILES" ]; then
+  echo "==> Contract files staged; running cargo fmt --check..."
+  if ! command -v cargo >/dev/null 2>&1; then
+    echo "ERROR: cargo is required to check Rust formatting. Install the Rust toolchain."
+    exit 1
+  fi
+  if [ -f "contracts/Cargo.toml" ]; then
+    (cd contracts && cargo fmt --all -- --check)
+  else
+    cargo fmt --all -- --check
+  fi
+  echo "    OK: Rust formatting is clean."
+fi
+
+echo "==> Pre-commit checks passed."
+exit 0

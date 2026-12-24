@@ -91,6 +91,8 @@ jobs:
           context: ./indexer
           file: ./indexer/Dockerfile
           push: true
+          sbom: true
+          provenance: true
           tags: |
             ${{ env.INDEXER_IMAGE }}:${{ steps.meta.outputs.sha }}
             ${{ env.INDEXER_IMAGE }}:staging
@@ -103,6 +105,8 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile.prod
           push: true
+          sbom: true
+          provenance: true
           tags: |
             ${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.sha }}
             ${{ env.FRONTEND_IMAGE }}:staging
@@ -158,8 +162,7 @@ jobs:
       - name: Apply staging namespace + ConfigMap
         if: steps.gate.outputs.enabled == 'true'
         run: |
-          kubectl apply -f k8s/staging/namespace.yaml
-          kubectl apply -f k8s/staging/configmap.yaml
+          kubectl apply -k k8s/overlays/staging
 
       - name: Apply staging Secret from repository secrets
         if: steps.gate.outputs.enabled == 'true'
@@ -174,14 +177,17 @@ jobs:
             --from-literal=SOROBAN_EXPLORER_ADMIN_SECRET="${STAGING_EXPLORER_ADMIN_SECRET:-}" \
             --dry-run=client -o yaml | kubectl apply -f -
 
+      - name: Run database migrations before rollout
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          kubectl delete job pero-migrate -n "${STAGING_NAMESPACE}" --ignore-not-found
+          sed "s#ghcr.io/john2ydep2-gt/pero-j-indexer:staging#${INDEXER_IMAGE}:${IMAGE_TAG}#" k8s/migrate-job.yaml | kubectl apply -n "${STAGING_NAMESPACE}" -f -
+          kubectl wait --for=condition=complete job/pero-migrate -n "${STAGING_NAMESPACE}" --timeout=5m
+
       - name: Apply Deployments, Services and HPA
         if: steps.gate.outputs.enabled == 'true'
         run: |
-          kubectl apply \
-            -f k8s/indexer-deployment.yaml \
-            -f k8s/frontend-deployment.yaml \
-            -f k8s/hpa.yaml \
-            -n "${STAGING_NAMESPACE}"
+          kubectl apply -k k8s/overlays/staging
 
       - name: Roll out new images
         if: steps.gate.outputs.enabled == 'true'

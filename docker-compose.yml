@@ -40,6 +40,9 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
     ports:
       - "6379:6379"
     healthcheck:
@@ -117,6 +120,11 @@ services:
       API_ADMIN_KEY: ${API_ADMIN_KEY:-}
     ports:
       - "3001:3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     volumes:
       # Bind-mount the source so `node --watch` reloads on host edits.
       - ./indexer:/app
@@ -149,7 +157,7 @@ services:
     restart: unless-stopped
     depends_on:
       indexer:
-        condition: service_started
+        condition: service_healthy
     environment:
       # Vite proxies /api to the indexer via the compose network hostname.
       VITE_API_PROXY: ${VITE_API_PROXY:-http://indexer:3001}

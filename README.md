@@ -24,6 +24,10 @@ PERO-J decodes contract calls on the fly using an ABI-like metadata registry, tu
 
 ## Architecture
 
+> 📐 **New here?** Start with the [Architecture Guide](docs/ARCHITECTURE.md) — it
+> contains Mermaid diagrams of the full system, the end-to-end event/oracle
+> data flow, Redis channels, and the canonical port table.
+
 ```
 ┌─────────────────────────────────────────────────────────┐
 │  PERO-J RPC / Horizon                                  │
@@ -206,6 +210,9 @@ placing it in a `.env` file next to `docker-compose.yml` (see `.env.example`):
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `peroj` | PostgreSQL credentials/database |
 | `DATABASE_URL` | `postgres://peroj:peroj@postgres:5432/peroj` | Indexer DB connection string |
 | `DATABASE_POOL_SIZE` | `5` | Indexer Postgres pool size (migrate) / `20` (indexer) |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | `15000` | Maximum duration of one PostgreSQL statement |
+| `DATABASE_SSL` | `false` | PostgreSQL TLS mode: `true`/`require` enables TLS; `verify-full` validates the server certificate and hostname |
+| `DATABASE_CA_CERT` | _(empty)_ | Optional PEM CA certificate path for PostgreSQL TLS verification |
 | `NETWORK_PASSPHRASE` | `Standalone Network ; February 2017` | Sandbox network passphrase |
 | `START_LEDGER` | `1` | Ledger to start indexing from |
 | `POLL_MS` | `5000` | Indexer poll interval (ms) |
@@ -585,6 +592,7 @@ PRs welcome. Please open an issue first for large changes.
 
 ## Documentation
 
+- [Architecture Overview](docs/ARCHITECTURE.md) — system diagrams, data flow, ports
 - [REST API Reference](docs/rest-api.md)
 - [Register Contract Guide](docs/register-contract.md)
 - [Bonds, Challenge Windows & Slashing Rules](docs/bonds-challenge-slashing.md)
@@ -593,3 +601,7 @@ PRs welcome. Please open an issue first for large changes.
 - #1198: feat(monitoring): configure alert rules for indexer stall (lag > 100 ledgers) and RPC failure bursts
 <!-- handsoff-issue-1200 -->
 - #1200: feat(monitoring): implement Grafana dashboards for pipeline health, oracle states, and business KPIs
+# Environment validation
+
+Validate a local environment file with `node scripts/check-env.mjs --mode=local`.
+Use `--mode=staging` or `--mode=mainnet` for deployment configuration checks.

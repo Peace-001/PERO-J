@@ -7,7 +7,7 @@ CREATE MATERIALIZED VIEW IF NOT EXISTS mv_leaderboard_ranks AS
          COUNT(*)                                  AS bet_count,
          COALESCE(SUM(net_amount), 0)              AS points,
          RANK() OVER (ORDER BY COALESCE(SUM(net_amount), 0) DESC) AS rank
-    FROM bets
+    FROM bets_all
    GROUP BY bettor;
 
 -- Required for REFRESH MATERIALIZED VIEW CONCURRENTLY.

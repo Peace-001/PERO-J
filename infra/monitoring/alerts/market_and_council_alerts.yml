@@ -2,7 +2,7 @@ groups:
   - name: market_and_council_alerts
     rules:
       - alert: MarketStuckInUnresolved
-        expr: count(markets{status="open", ends_at_elapsed_hours > 48}) > 0
+        expr: pero_market_open_past_expiry_hours > 48
         for: 5m
         labels:
           severity: critical
@@ -17,7 +17,7 @@ groups:
           action: "Investigate oracle adapter data feeds, outcome dispute queues, or initiate manual resolution."
 
       - alert: MarketStuck
-        expr: count by (market_id) (markets{status="open", ends_at_elapsed_hours > 48}) > 0
+        expr: pero_market_open_past_expiry_hours > 48
         for: 5m
         labels:
           severity: critical
@@ -32,7 +32,7 @@ groups:
           action: "Dispatch emergency resolution procedures per ORACLE_RUNBOOK.md."
 
       - alert: CouncilVoteStalled
-        expr: count(disputes{status="escalated", elapsed_hours > 24, votes_cast < 4}) > 0
+        expr: pero_dispute_escalated_hours > 24 and on (dispute_id) pero_dispute_council_votes < 4
         for: 5m
         labels:
           severity: high
