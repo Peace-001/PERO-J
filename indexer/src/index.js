@@ -3,44 +3,51 @@ import { SorobanRpc, StrKey } from "@stellar/stellar-sdk";
 import { startApi } from "./api.js";
 import { db } from "./db.js";
 import { registerFixtures } from "./registerFixtures.js";
-import { decode, evictContractMeta } from "./decoder.js";
 import { reloadSacMap } from "./sac.js";
 import { validateNetwork } from "./validateNetwork.js";
-import { submitEvent } from "./contract.js";
 import { resolvePollMs } from "./resolvePollMs.js";
+import { handleOracleSubmission } from "./handlers/oracle_submission.js";
+import { handleOracleDispute } from "./handlers/oracle_dispute.js";
+import { handleOracleFinalized } from "./handlers/oracle_finalized.js";
+import { health } from "./health-state.js";
+import {
+  recordIndexerError,
+  recordIndexerLag,
+  recordProcessedEvents,
+  trackRpcRequest,
+} from "./metrics.js";
 
 dotenv.config();
 
-/** @typedef {import('./types.js').HealthState} HealthState */
+const NONCE_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+function startNoncePruner(database) {
+  const prune = () => database.pruneExpiredOracleNonces().catch((err) => {
+    console.error("[oracle nonce retention] prune failed:", err.message);
+  });
+  void prune();
+  const timer = setInterval(prune, NONCE_PRUNE_INTERVAL_MS);
+  timer.unref?.();
+  return () => clearInterval(timer);
+}
+
+export { health };
 
 const RPC_URL = process.env.SOROBAN_RPC_URL || "https://soroban-testnet.stellar.org";
 const START_LEDGER = Number(process.env.START_LEDGER || 0);
 const POLL_MS = resolvePollMs();
+const LEADERBOARD_REFRESH_MS = 60_000;
 const RPC_ERROR_THRESHOLD = 3;
-const EXPLORER_CONTRACT_ID = process.env.SOROBAN_EXPLORER_CONTRACT_ID;
 
 /**
- * Advisory lock id used to serialize migrations across indexer instances.
- * Any two instances sharing this id will not run migrations concurrently.
+ * Advisory lock id for the single active writer. Only the instance holding
+ * it polls the RPC and writes; others stand by and take over on release.
  */
-const MIGRATION_LOCK_ID = 836;
+const INDEXER_LOCK_ID = 837;
+const WRITER_STANDBY_POLL_MS = 5000;
+const WRITER_HEARTBEAT_MS = 5000;
 
 let rpc = new SorobanRpc.Server(RPC_URL, { allowHttp: true });
-
-/**
- * Shared health state exposed to the REST API via api.js.
- * Updated each time a ledger is successfully indexed.
- *
- * @type {HealthState}
- */
-export const health = {
-  /** Timestamp (ms) of the last successfully processed ledger, or null if none yet. */
-  lastIndexedAt: null,
-  /** Most-recently processed ledger sequence number. */
-  lastLedger: null,
-  /** Process start time for uptime calculation. */
-  startedAt: Date.now(),
-};
 
 /**
  * Recursively walk decoded topic/data values and collect every Stellar
@@ -88,14 +95,34 @@ export function extractAddresses(values, found = new Set()) {
 }
 
 export async function indexLedger(ledger, rpcClient = rpc) {
-  // getEvents supports cursor-based pagination; we use ledger range here
-  const res = await rpcClient.getEvents({
-    startLedger: ledger,
-    filters: [{ type: "contract" }],
-    limit: 200,
-  });
+  const latestLedger = await trackRpcRequest(() => rpcClient.getLatestLedger());
+  const events = [];
+  let cursor;
+  while (true) {
+    const res = await trackRpcRequest(() => rpcClient.getEvents({
+      startLedger: ledger,
+      cursor,
+      filters: [{ type: "contract" }],
+      limit: 200,
+    }));
+    if (res.latestLedger !== latestLedger.sequence) {
+      throw new Error(
+        `RPC ledger changed during event fetch (${res.latestLedger} -> ${latestLedger.sequence}); retrying`
+      );
+    }
+    events.push(...res.events);
+    if (res.events.length < 200) {
+      break;
+    }
+    const nextCursor = res.events.at(-1)?.pagingToken;
+    if (!nextCursor || nextCursor === cursor) {
+      throw new Error("RPC event pagination did not advance; retrying");
+    }
+    cursor = nextCursor;
+  }
 
-  for (const ev of res.events) {
+  const decodedEvents = [];
+  for (const ev of events) {
     // On-chain `update` events from the explorer contract let us invalidate
     // the in-memory ABI cache immediately, instead of waiting for the 60s LRU
     // TTL to expire, so an ABI update is reflected near-instantly.
@@ -104,24 +131,88 @@ export async function indexLedger(ledger, rpcClient = rpc) {
       if (targetContractId) {
         evictContractMeta(targetContractId);
       }
-      continue;
     }
 
-    const decoded = await decode(ev);
-    decoded.event_addresses = extractAddresses([decoded.topic, decoded.data]);
-    const onchain_seq = await submitEvent(decoded);
-    if (onchain_seq !== null) {
-      decoded.onchain_seq = onchain_seq;
+    const nextCursor = res.cursor;
+    if (
+      reachedEndLedger ||
+      res.events.length === 0 ||
+      !nextCursor ||
+      nextCursor === paginationCursor
+    ) {
+      break;
     }
     await db.upsertEvent(decoded);
+    // Fire-and-forget after commit: Redis failures never block indexing.
+    void publish(`stellar:events:${decoded.function}`, {
+      type: decoded.function,
+      market_id: decoded.contract_id,
+      timestamp: new Date().toISOString(),
+      state: { ledger: decoded.ledger, tx_hash: decoded.tx_hash, description: decoded.description },
+    });
     console.log(`[${ev.ledger}] ${decoded.function}: ${decoded.description}`);
+
+    // Route oracle events to their handlers
+    const topics = ev.topic.map((t) => {
+      try {
+        return typeof t.sym === "function" ? t.sym() : t.value?.()?.sym?.() ?? String(t);
+      } catch {
+        return String(t);
+      }
+    });
+    
+    const data = ev.value;
+
+    if (decoded.function === "oracle_submission") {
+      await handleOracleSubmission(decoded, topics, data);
+    } else if (decoded.function === "oracle_dispute") {
+      await handleOracleDispute(decoded, topics, data);
+    } else if (decoded.function === "oracle_finalized") {
+      await handleOracleFinalized(decoded, topics, data);
+    }
   }
+
+  // Commit the whole ledger batch atomically in a single transaction.
+  await db.upsertEvents(batch);
+  for (const decoded of batch) {
+    console.log(`[${decoded.ledger}] ${decoded.function}: ${decoded.description}`);
+  }
+  recordProcessedEvents(batch.length);
 
   // Record the time we finished processing this ledger batch
   health.lastIndexedAt = Date.now();
-  health.lastLedger = res.latestLedger;
+  health.lastLedger = latestLedger.sequence;
+  recordIndexerLag(Math.max(0, latestLedger.sequence - ledger));
 
-  return res.latestLedger;
+  return latestLedger.sequence;
+}
+
+/**
+ * Route an unparseable event to the dead-letter table with the failure reason.
+ * Never throws, so a bad event cannot crash the ingestion loop.
+ *
+ * @param {object} ev - Raw event object
+ * @param {string} reason
+ */
+async function sendToDeadLetter(ev, reason) {
+  console.warn(`[dlq] ledger=${ev?.ledger} tx=${ev?.txHash}: ${reason}`);
+  try {
+    let raw;
+    try {
+      raw = JSON.stringify(ev, (_, v) => (typeof v === "bigint" ? v.toString() : v));
+    } catch {
+      raw = String(ev);
+    }
+    await db.insertDeadLetter({
+      contract_id: typeof ev?.contractId === "string" ? ev.contractId : undefined,
+      ledger: ev?.ledger,
+      tx_hash: typeof ev?.txHash === "string" ? ev.txHash : undefined,
+      reason,
+      raw_event: raw,
+    });
+  } catch (err) {
+    console.error("[dlq] failed to persist dead-letter event:", err.message);
+  }
 }
 
 /**
@@ -151,24 +242,7 @@ export function isExplorerUpdateEvent(ev) {
   }
 }
 
-/**
- * Extract the strkey contract id (C…) of the contract whose ABI was updated
- * from an explorer `update` event, or null if it cannot be recovered.
- *
- * @param {object} ev - Raw event object from SorobanRpc.getEvents()
- * @returns {string|null}
- */
-export function updateEventContractId(ev) {
-  const topic = ev.topic?.[1];
-  if (!topic) {
-    return null;
-  }
-  try {
-    const bytes = topic.bytes();
-    return StrKey.encodeContract(bytes);
-  } catch {
-    return null;
-  }
+  return onlyLedger ?? latestLedger;
 }
 
 let shuttingDown = false;
@@ -190,60 +264,65 @@ process.on("SIGHUP", () => {
 });
 
 /**
- * Run migrations under a Postgres advisory lock so that two indexer instances
- * starting at the same time cannot run migrations concurrently (which would
- * cause duplicate-key errors or partial state).
+ * Run migrations before starting the API/poller.
  *
- * The lock is always released in `finally`; a failed unlock is logged but
- * never masks the original migration error.
+ * `db.init()` acquires its own Postgres advisory lock internally (see db.js),
+ * so two indexer instances starting concurrently cannot run migrations at the
+ * same time. There is no need for an additional outer lock here.
  */
-async function initWithMigrationLock() {
-  await db.query("SELECT pg_advisory_lock($1)", [MIGRATION_LOCK_ID]);
-  try {
-    await db.init();
-  } catch (err) {
-    // Roll back any partial migration state before releasing the lock.
-    try {
-      await db.query("ROLLBACK");
-    } catch (rollbackErr) {
-      console.error("[migrations] rollback failed:", rollbackErr.message);
-    }
-    throw err;
-  } finally {
-    try {
-      await db.query("SELECT pg_advisory_unlock($1)", [MIGRATION_LOCK_ID]);
-    } catch (unlockErr) {
-      console.error("[migrations] failed to release advisory lock:", unlockErr.message);
-    }
-  }
+async function runMigrations() {
+  await db.init();
 }
 
 async function run() {
-  await initWithMigrationLock();
+  await runMigrations();
   await registerFixtures().catch((err) => {
     console.error("[fixtures] failed to register ABI fixtures:", err.message);
   });
 
   startApi();
 
+  const stopDlqWorker = startDlqRetryWorker(db, (payload) => db.upsertEvent(payload));
+  const stopDriftDetector = startDriftDetector(db);
+  const stopNoncePruner = startNoncePruner(db);
+
   await validateNetwork(rpc);
 
+  // Council inactivity paging runs only in the oracle daemon
+  // (oracle/src/monitors/council-inactivity.ts). Running a second copy here
+  // would page twice for the same dispute.
+
   const persisted = await db.getCursor();
-  let cursor = persisted ?? (START_LEDGER || (await rpc.getLatestLedger()).sequence - 100);
+  let cursor =
+    persisted ??
+    (START_LEDGER || (await trackRpcRequest(() => rpc.getLatestLedger())).sequence - 100);
   if (persisted !== null) {
-    console.log(`Resuming from persisted ledger ${cursor}`);
+    console.log(`Resuming after persisted ledger ${persisted}`);
   }
 
   let consecutiveErrors = 0;
 
   while (!shuttingDown) {
     try {
+      const forkLedger = await detectReorg((start, limit) =>
+        trackRpcRequest(() => fetchLedgerHashes(RPC_URL, start, limit))
+      );
+      if (forkLedger !== null) {
+        console.warn(`[reorg] ledger hash mismatch at ${forkLedger} — rolling back and re-indexing`);
+        await db.rollbackToLedger(forkLedger);
+        cursor = forkLedger;
+      }
+
       const latest = await indexLedger(cursor);
+      const hashes = await trackRpcRequest(() => fetchLedgerHashes(RPC_URL, latest, 1));
+      if (hashes.has(latest)) {
+        await db.recordLedger(latest, hashes.get(latest), REORG_WINDOW);
+      }
       cursor = latest + 1;
-      await db.setCursor(latest);
       consecutiveErrors = 0;
     } catch (err) {
       consecutiveErrors++;
+      recordIndexerError();
       console.error("Indexer error:", err.message);
       if (consecutiveErrors >= RPC_ERROR_THRESHOLD) {
         console.warn(`${consecutiveErrors} consecutive RPC errors — recreating RPC client`);
@@ -254,8 +333,11 @@ async function run() {
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
 
+  stopDlqWorker();
+  stopDriftDetector();
+  stopNoncePruner();
   await db.close();
-  process.exit(0);
+  process.exit(lockLost ? 1 : 0);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

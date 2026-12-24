@@ -24,6 +24,10 @@ PERO-J decodes contract calls on the fly using an ABI-like metadata registry, tu
 
 ## Architecture
 
+> 📐 **New here?** Start with the [Architecture Guide](docs/ARCHITECTURE.md) — it
+> contains Mermaid diagrams of the full system, the end-to-end event/oracle
+> data flow, Redis channels, and the canonical port table.
+
 ```
 ┌─────────────────────────────────────────────────────────┐
 │  PERO-J RPC / Horizon                                  │
@@ -57,7 +61,50 @@ PERO-J decodes contract calls on the fly using an ABI-like metadata registry, tu
 
 ## Quick Start
 
-### Prerequisites
+### One-command local stack (Docker)
+
+The fastest way to get a complete local development environment is Docker
+Compose. A single command starts **PostgreSQL (with migrations pre-applied),
+Redis, a Soroban local sandbox node, the hot-reloading backend API, and the
+frontend dev server**, pre-seeded with test markets and simulated user
+accounts:
+
+```bash
+docker compose up --build
+```
+
+Once the stack is up:
+
+| Service | URL / Port |
+|---------|------------|
+| Frontend (Vite dev server, hot-reload) | http://localhost:5173 |
+| Backend API (hot-reload) | http://localhost:3001 (`/health`) |
+| Soroban local sandbox RPC | http://localhost:8000 |
+| PostgreSQL | `localhost:5432` |
+| Redis | `localhost:6379` |
+
+The seed step creates three test markets (StellarSwap, Blend, Phoenix) and a
+dozen sample decoded events for four simulated wallet addresses, so the
+frontend has data to display immediately.
+
+Defaults work out of the box. To override any setting (database credentials,
+network passphrase, poll interval, API admin key, etc.), copy `.env.example` to
+`.env` next to `docker-compose.yml` and edit it:
+
+```bash
+cp .env.example .env
+```
+
+See [.env.example](.env.example) for all supported indexer, database, contract,
+and SEP-41 settings, and the [Docker Compose](#docker-compose-local-development)
+section below for the full service and configuration reference.
+
+Stop the stack with `docker compose down` (add `-v` to also drop the database
+and Redis volumes).
+
+### Manual setup
+
+#### Prerequisites
 - Rust + `wasm32-unknown-unknown` target
 - [Stellar CLI](https://developers.stellar.org/docs/tools/developer-tools/cli/stellar-cli)
 - Node.js ≥ 20
@@ -106,30 +153,86 @@ make dev
 
 ## Docker Compose (local development)
 
-Skip the manual PostgreSQL setup and `.env` wiring by running the whole stack
-(`postgres`, `indexer`, and `frontend`) with Docker Compose:
+Spin up the **entire stack** — PostgreSQL, Redis, Soroban local sandbox, indexer
+API (with hot-reload), and the frontend (with hot-reload), plus pre-seeded test
+markets and simulated user accounts — with a single command:
 
 ```bash
-make dev-docker
+docker compose up --build
 ```
 
-This is equivalent to `docker compose up --build` and starts:
+That's it. The first run builds the images and pre-applies the database
+migrations before the indexer starts; the `seed` one-shot service then
+pre-seeds three test markets (StellarSwap, Blend, Phoenix) and a dozen sample
+decoded events for four simulated wallet addresses, so the frontend has data
+to show immediately.
+
+Then open:
+
+- Frontend → http://localhost:5173
+- Indexer API → http://localhost:3001/health
+- Soroban sandbox RPC → http://localhost:8000 (for direct `soroban` CLI use)
+
+### Services
 
 | Service | Port | Notes |
 |---------|------|-------|
-| `postgres` | `5432` | Data persisted in the `postgres-data` volume |
-| `indexer` | `3001` | REST API; waits for Postgres to be healthy |
-| `frontend` | `5173` | Vite dev server, points at the indexer |
+| `postgres` | `5432` | PostgreSQL 16; data persisted in the `postgres-data` volume |
+| `redis` | `6379` | Redis 7 (AOF); provisioned for future caching/rate-limit use |
+| `soroban` | `8000` | `stellar/quickstart` local network with Soroban RPC enabled |
+| `migrate` | — | One-shot: pre-applies schema migrations before the indexer starts |
+| `indexer` | `3001` | Node.js API + poller; **hot-reload** via `node --watch` (source bind-mounted) |
+| `seed` | — | One-shot: pre-seeds test markets + simulated user accounts (idempotent) |
+| `frontend` | `5173` | Vite dev server; **hot-reload** (source bind-mounted); proxies `/api` to the indexer |
 
-`DATABASE_URL` is injected into the `indexer` service via the compose
-environment (defaulting to `postgres://peroj:peroj@postgres:5432/peroj`).
-Override it — along with `DATABASE_POOL_SIZE`, `RPC_URL`, `NETWORK_PASSPHRASE`,
-`EXPLORER_CONTRACT_ID`, and `API_ADMIN_KEY` — by exporting the variables or
-placing them in a `.env` file next to `docker-compose.yml` before running
-`make dev-docker`.
+### How it fits together
+
+- The `migrate` service runs the indexer's schema migrations (`npm run migrate`,
+  which calls `db.init()`) and exits 0 before the `indexer` starts, so the
+  schema is **pre-applied**.
+- The `indexer` waits for PostgreSQL, the Soroban sandbox, and `migrate` to be
+  ready, then polls the local sandbox (not testnet) and serves the REST API.
+- The `frontend` runs the Vite dev server with the source bind-mounted for
+  hot-reload. It proxies `/api/*` to the indexer via the `VITE_API_PROXY`
+  environment variable (default `http://indexer:3001` inside the compose
+  network), so no CORS configuration is required.
+- The `seed` service upserts the ABI fixtures and inserts sample decoded
+  events (only when the `events` table is empty, so re-running `docker
+  compose up` does not duplicate seed rows).
+
+### Configuration
+
+Defaults work out of the box. Override any value by exporting the variable or
+placing it in a `.env` file next to `docker-compose.yml` (see `.env.example`):
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | `peroj` | PostgreSQL credentials/database |
+| `DATABASE_URL` | `postgres://peroj:peroj@postgres:5432/peroj` | Indexer DB connection string |
+| `DATABASE_POOL_SIZE` | `5` | Indexer Postgres pool size (migrate) / `20` (indexer) |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | `15000` | Maximum duration of one PostgreSQL statement |
+| `DATABASE_SSL` | `false` | PostgreSQL TLS mode: `true`/`require` enables TLS; `verify-full` validates the server certificate and hostname |
+| `DATABASE_CA_CERT` | _(empty)_ | Optional PEM CA certificate path for PostgreSQL TLS verification |
+| `NETWORK_PASSPHRASE` | `Standalone Network ; February 2017` | Sandbox network passphrase |
+| `START_LEDGER` | `1` | Ledger to start indexing from |
+| `POLL_MS` | `5000` | Indexer poll interval (ms) |
+| `SOROBAN_EXPLORER_CONTRACT_ID` | _(empty)_ | Set to submit decoded events on-chain (optional) |
+| `SOROBAN_EXPLORER_ADMIN_SECRET` | _(empty)_ | Admin secret for on-chain `submit_event` (optional) |
+| `API_ADMIN_KEY` | _(empty)_ | Required for `POST/DELETE /api/contracts` |
+| `VITE_API_PROXY` | `http://indexer:3001` | Vite dev proxy target for `/api` |
 
 Stop the stack with `docker compose down` (add `-v` to also drop the database
-volume).
+and Redis volumes).
+
+### Resetting the seed data
+
+The seed is idempotent — it only inserts sample events when the `events` table
+is empty. To re-seed from scratch:
+
+```bash
+docker compose down -v        # wipe the postgres volume
+docker compose up --build      # migrate + seed run again
+```
 
 ---
 
@@ -170,6 +273,43 @@ The `update` topic lets the indexer invalidate its ABI cache without polling sto
 | `DELETE /api/contracts/:id` | Remove contract ABI metadata (requires `Authorization: Bearer <API_ADMIN_KEY>`) |
 | `GET /api/wallet/:address` | Wallet event history |
 | `GET /api/tokens/:id/volume?decimals=` | 24-hour rolling transfer volume for a SEP-41 token. Optional `decimals` query param (integer 0–38) overrides the on-chain metadata lookup. |
+| `GET /api/v1/oracle/disputes` | Active Oracle disputes with asserted outcomes, disputer addresses, council votes and tallies, deadline, and remaining voting time. Requires `ORACLE_CONTRACT_ID`; returns HTTP 503 if it is unset. |
+| `POST /api/v1/oracle/resolutions/:submissionId/evidence` | Store immutable raw source evidence for a resolution (requires `API_ADMIN_KEY`). |
+| `GET /api/v1/oracle/resolutions/:submissionId/evidence` | Publicly retrieve the evidence bundle and its SHA-256 hash for verification. |
+
+The disputes endpoint reads the Oracle contract on each request. Each dispute
+includes `affirmative_votes`, `negative_votes`, the individual `votes`, an ISO
+8601 `deadline`, and `remaining_seconds` / human-readable `remaining_time`.
+
+The resolution evidence write endpoint is the ingestion hook for the automated
+resolution worker. It accepts `response_payload` (the exact raw response body
+as a string), `response_status` (100–599), `response_headers` (string-valued
+object), and `resolved_at` (timestamp). Each submission ID can be recorded
+once; retries with an identical evidence bundle return the original record,
+while different evidence for an existing submission returns HTTP 409. The
+database rejects updates, deletes, and truncation of audit records.
+
+The public endpoint returns `submission_id`, `response_payload`,
+`response_status`, `response_headers`, `resolved_at`, `recorded_at`, and
+`evidence_hash`. The hash is SHA-256 over the UTF-8 bytes of the JSON
+serialization of those evidence fields except `recorded_at` and
+`evidence_hash`, in this order: `submission_id`, `response_payload`,
+`response_status`, `response_headers`, `resolved_at`. Header keys are sorted
+in ascending ASCII order and represented in the hash input as an array of
+`[name, value]` pairs; the timestamp is normalized to ISO 8601 before hashing.
+This lets clients independently reproduce the digest.
+
+### Oracle council inactivity alerts
+
+When `ORACLE_CONTRACT_ID`, `ORACLE_COUNCIL_ROSTER`, and
+`PAGERDUTY_ROUTING_KEY` are configured, the indexer checks active disputes
+hourly and sends PagerDuty Events API v2 alerts when a dispute has not reached
+quorum after 24, 48, and 60 hours of its 72-hour voting period. The roster is a
+comma-separated list of council Stellar addresses. `ORACLE_COUNCIL_QUORUM` can
+set the required number of votes; when omitted, a strict majority of the
+configured roster is used. The PagerDuty service associated with the routing
+key should use an escalation policy that notifies the council roster. The
+monitor is disabled with a startup warning if any required setting is absent.
 
 ### Event sequence namespaces
 
@@ -319,9 +459,30 @@ The decoder recognises SEP-41 token events (`transfer`, `mint`, `burn`) and form
 
 ---
 
-## Database Backup
+## Database Backup & Point-in-Time Recovery
 
-Automated backups protect all decoded event history and registered ABI metadata stored in PostgreSQL.
+Automated backups protect all decoded event history and registered ABI metadata
+stored in PostgreSQL. In addition to daily base backups, continuous WAL
+archiving enables **point-in-time recovery (PITR)** to any moment within the
+retention window.
+
+> **Full runbook:** see [docs/backup.md](docs/backup.md) for the complete
+> backup/PITR runbook, including RPO and RTO targets, the encrypted S3 archive
+> layout, and step-by-step recovery procedures.
+
+### Automated backups (PITR)
+
+- **Daily base backups** are produced with `pg_basebackup` and uploaded to an
+  encrypted S3 bucket.
+- **Continuous WAL archiving** streams write-ahead log segments to the same
+  encrypted bucket, enabling recovery to any point between base backups.
+- **Recovery test script** (`scripts/restore-test.sh`) validates that a backup
+  can be restored and passes integrity checks; run it after changing backup
+  configuration and on staging.
+
+```bash
+./scripts/restore-test.sh   # verify the latest backup restores cleanly
+```
 
 ### Local Backup Script
 
@@ -355,7 +516,11 @@ Or deploy with a systemd timer, Docker cron, or your platform's scheduled task s
 
 ### Restore Procedure
 
-To restore a backup into PostgreSQL:
+For PITR, follow the runbook in [docs/backup.md](docs/backup.md): restore the
+latest base backup, replay WAL segments up to the target timestamp, and verify
+row counts and the `/health` endpoint before resuming the indexer.
+
+To restore a plain-text dump into PostgreSQL:
 
 ```bash
 # Stop the indexer to avoid data inconsistency
@@ -381,9 +546,20 @@ For cloud-hosted PostgreSQL, enable automated backups via the managed service:
 | **Supabase** | Dashboard > Project Settings > Database > Backups. Enable daily automatic backups. |
 | **Neon** | Dashboard > Settings > Branches & Backups. Configure branch protection and auto-backup retention. |
 
-For any cloud provider, also export a `pg_dump` weekly to object storage (S3, GCS) as an offsite copy.
+For any cloud provider, also export a `pg_dump` weekly to object storage (S3, GCS) as an offsite copy. The PITR scripts in this repository complement (and do not replace) managed-service backups; see [docs/backup.md](docs/backup.md) for the combined workflow.
 
 ---
+
+## Production Docker images
+
+The indexer ships an optimized multi-stage production image
+(`indexer/Dockerfile` / `indexer/Dockerfile.indexer`): production-only
+dependencies (no dev deps), the transitive `sodium-native` native package
+stripped, docs/tests/source-maps pruned, and a non-root `appuser` runtime. The
+result is a ~140MB uncompressed (~50MB compressed) image that never runs as
+root, with the Kubernetes deployment enforcing `runAsNonRoot` and dropping all
+Linux capabilities. See [docs/kubernetes-deployment.md](docs/kubernetes-deployment.md)
+for the hardening details.
 
 ## Contributing
 
@@ -411,3 +587,21 @@ PRs welcome. Please open an issue first for large changes.
 
 <!-- handsoff-issue-745 -->
 - #745: `init()` must be permanently irreversible after first call
+
+---
+
+## Documentation
+
+- [Architecture Overview](docs/ARCHITECTURE.md) — system diagrams, data flow, ports
+- [REST API Reference](docs/rest-api.md)
+- [Register Contract Guide](docs/register-contract.md)
+- [Bonds, Challenge Windows & Slashing Rules](docs/bonds-challenge-slashing.md)
+
+<!-- handsoff-issue-1198 -->
+- #1198: feat(monitoring): configure alert rules for indexer stall (lag > 100 ledgers) and RPC failure bursts
+<!-- handsoff-issue-1200 -->
+- #1200: feat(monitoring): implement Grafana dashboards for pipeline health, oracle states, and business KPIs
+# Environment validation
+
+Validate a local environment file with `node scripts/check-env.mjs --mode=local`.
+Use `--mode=staging` or `--mode=mainnet` for deployment configuration checks.

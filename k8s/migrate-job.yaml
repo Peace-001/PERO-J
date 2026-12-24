@@ -1,0 +1,18 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: pero-migrate
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: ghcr.io/john2ydep2-gt/pero-j-indexer:staging
+          command: ["npm", "run", "migrate"]
+          envFrom:
+            - configMapRef:
+                name: pero-config
+            - secretRef:
+                name: pero-secrets
