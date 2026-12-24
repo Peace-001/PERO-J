@@ -54,6 +54,7 @@ env:
   # docker/metadata-action to lower-case the image ref.
   INDEXER_IMAGE: ghcr.io/${{ github.repository_owner }}/pero-j-indexer
   FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/pero-j-frontend
+  ORACLE_IMAGE: ghcr.io/${{ github.repository_owner }}/pero-j-oracle
   STAGING_NAMESPACE: pero-j-staging
 
 jobs:
@@ -91,9 +92,23 @@ jobs:
           context: ./indexer
           file: ./indexer/Dockerfile
           push: true
+          sbom: true
+          provenance: true
           tags: |
             ${{ env.INDEXER_IMAGE }}:${{ steps.meta.outputs.sha }}
             ${{ env.INDEXER_IMAGE }}:staging
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build & push oracle image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./oracle
+          file: ./oracle/Dockerfile
+          push: true
+          tags: |
+            ${{ env.ORACLE_IMAGE }}:${{ steps.meta.outputs.sha }}
+            ${{ env.ORACLE_IMAGE }}:staging
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -103,6 +118,8 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile.prod
           push: true
+          sbom: true
+          provenance: true
           tags: |
             ${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.sha }}
             ${{ env.FRONTEND_IMAGE }}:staging
@@ -114,6 +131,7 @@ jobs:
           echo "### Built images" >> "$GITHUB_STEP_SUMMARY"
           echo "- \`${{ env.INDEXER_IMAGE }}:${{ steps.meta.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- \`${{ env.FRONTEND_IMAGE }}:${{ steps.meta.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`${{ env.ORACLE_IMAGE }}:${{ steps.meta.outputs.sha }}\`" >> "$GITHUB_STEP_SUMMARY"
 
   # ─────────────────────────────────────────────────────────────────────────
   # 2. Deploy updated containers to the staging cluster and run smoke tests.
@@ -158,8 +176,7 @@ jobs:
       - name: Apply staging namespace + ConfigMap
         if: steps.gate.outputs.enabled == 'true'
         run: |
-          kubectl apply -f k8s/staging/namespace.yaml
-          kubectl apply -f k8s/staging/configmap.yaml
+          kubectl apply -k k8s/overlays/staging
 
       - name: Apply staging Secret from repository secrets
         if: steps.gate.outputs.enabled == 'true'
@@ -174,14 +191,17 @@ jobs:
             --from-literal=SOROBAN_EXPLORER_ADMIN_SECRET="${STAGING_EXPLORER_ADMIN_SECRET:-}" \
             --dry-run=client -o yaml | kubectl apply -f -
 
+      - name: Run database migrations before rollout
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          kubectl delete job pero-migrate -n "${STAGING_NAMESPACE}" --ignore-not-found
+          sed "s#ghcr.io/john2ydep2-gt/pero-j-indexer:staging#${INDEXER_IMAGE}:${IMAGE_TAG}#" k8s/migrate-job.yaml | kubectl apply -n "${STAGING_NAMESPACE}" -f -
+          kubectl wait --for=condition=complete job/pero-migrate -n "${STAGING_NAMESPACE}" --timeout=5m
+
       - name: Apply Deployments, Services and HPA
         if: steps.gate.outputs.enabled == 'true'
         run: |
-          kubectl apply \
-            -f k8s/indexer-deployment.yaml \
-            -f k8s/frontend-deployment.yaml \
-            -f k8s/hpa.yaml \
-            -n "${STAGING_NAMESPACE}"
+          kubectl apply -k k8s/overlays/staging
 
       - name: Roll out new images
         if: steps.gate.outputs.enabled == 'true'

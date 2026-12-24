@@ -1,3 +1,10 @@
+/**
+ * @deprecated Superseded by `oracle/src/monitors/council-inactivity.ts`, which
+ * is the single council inactivity monitor and is started by the oracle
+ * daemon. The indexer no longer starts this one. It remains only so its
+ * existing tests keep running and will be removed in a follow-up.
+ */
+
 const DISPUTE_VOTING_PERIOD_SECONDS = 72 * 60 * 60;
 const ESCALATION_HOURS = [24, 48, 60];
 export const COUNCIL_INACTIVITY_CHECK_INTERVAL_MS = 60 * 60 * 1000;

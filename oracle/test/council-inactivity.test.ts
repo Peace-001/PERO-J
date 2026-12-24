@@ -91,7 +91,7 @@ describe("council inactivity monitor", () => {
     });
     assert.deepEqual(
       calls.map((c) => c.dedup_key),
-      ["peroj-oracle-dispute-17-council-inactivity-60h"],
+      ["council-inactivity-17"],
     );
   });
 
@@ -130,7 +130,7 @@ describe("council inactivity monitor", () => {
   it("isolates failures and retries them on the next check", async () => {
     let down = true;
     const { calls, fetchImpl } = recorder(
-      (body) => !(down && body.dedup_key.includes("dispute-1-")),
+      (body) => !(down && body.dedup_key === "council-inactivity-1"),
     );
     const notified = new Map();
     const options = {

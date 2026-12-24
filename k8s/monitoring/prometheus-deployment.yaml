@@ -34,13 +34,17 @@ data:
         scrape_interval: 15s
         metrics_path: "/metrics"
         static_configs:
-          - targets: ["indexer.default.svc.cluster.local:3001"]
+          - targets: ["pero-indexer.default.svc.cluster.local:3001"]
 
       - job_name: "oracle-daemon"
         scrape_interval: 15s
         metrics_path: "/metrics"
         static_configs:
-          - targets: ["oracle-daemon.default.svc.cluster.local:8081"]
+          - targets: ["oracle-daemon.default.svc.cluster.local:3002"]
+      - job_name: "status-page"
+        metrics_path: "/metrics"
+        static_configs:
+          - targets: ["status-page.default.svc.cluster.local:80"]
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -57,36 +61,52 @@ spec:
       labels:
         app: prometheus
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: prometheus
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           image: prom/prometheus:v2.51.0
           args:
             - "--config.file=/etc/prometheus/prometheus.yml"
             - "--storage.tsdb.path=/prometheus"
+            - "--storage.tsdb.retention.time=30d"
             - "--web.enable-lifecycle"
           ports:
             - containerPort: 9090
+          readinessProbe:
+            httpGet: { path: /-/ready, port: 9090 }
+          livenessProbe:
+            httpGet: { path: /-/healthy, port: 9090 }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 1Gi }
           volumeMounts:
             - name: config-volume
               mountPath: /etc/prometheus
             - name: storage-volume
               mountPath: /prometheus
+            - name: alert-rules
+              mountPath: /etc/prometheus/alerts
       volumes:
         - name: config-volume
           configMap:
             name: prometheus-config
         - name: storage-volume
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: prometheus-data
+        - name: alert-rules
+          configMap:
+            name: prometheus-alert-rules
 ---
 apiVersion: v1
-kind: Service
+kind: PersistentVolumeClaim
 metadata:
-  name: prometheus
-  namespace: monitoring
-spec:
-  selector:
-    app: prometheus
-  ports:
-    - protocol: TCP
-      port: 9090
-      targetPort: 9090
+  market_and_council_alerts.yml: "groups:\n  - name: market_and_council_alerts\n    rules:\n      - alert: MarketStuckInUnresolved\n        expr: count(markets{status=\"open\", ends_at_elapsed_hours > 48}) > 0\n        for: 5m\n        labels:\n          severity: critical\n          service: oracle\n          tier: protocol\n          team: operations\n        annotations:\n          summary: \"Stuck market(s) unresolved past 48h expiration threshold\"\n          description: \"{{ $value }} prediction market(s) remain in 'open' status >48 hours past expiry without outcome submission or finalization. Affected market IDs: {{ $labels.market_id }}.\"\n          runbook_url: \"https://github.com/john2ydep2-gt/PERO-J/blob/main/docs/ORACLE_RUNBOOK.md\"\n          dashboard_url: \"https://grafana.peroj.network/d/market-lifecycle\"\n          action: \"Investigate oracle adapter data feeds, outcome dispute queues, or initiate manual resolution.\"\n\n      - alert: MarketStuck\n        expr: count by (market_id) (markets{status=\"open\", ends_at_elapsed_hours > 48}) > 0\n        for: 5m\n        labels:\n          severity: critical\n          service: oracle\n          tier: protocol\n          team: operations\n        annotations:\n          summary: \"Individual market {{ $labels.market_id }} stuck unresolved past 48h\"\n          description: \"Market {{ $labels.market_id }} has passed its expiry by >48 hours without resolution.\"\n          runbook_url: \"https://github.com/john2ydep2-gt/PERO-J/blob/main/docs/ORACLE_RUNBOOK.md\"\n          dashboard_url: \"https://grafana.peroj.network/d/market-lifecycle\"\n          action: \"Dispatch emergency resolution procedures per ORACLE_RUNBOOK.md.\"\n\n      - alert: CouncilVoteStalled\n        expr: count(disputes{status=\"escalated\", elapsed_hours > 24, votes_cast < 4}) > 0\n        for: 5m\n        labels:\n          severity: high\n          service: governance\n          tier: council\n          team: operations\n        annotations:\n          summary: \"Dispute council vote stalled (>24h with <4 votes)\"\n          description: \"{{ $value }} escalated dispute(s) are stalled past the 24-hour SLA window with fewer than 4 quorum votes recorded. Affected dispute IDs: {{ $labels.dispute_id }}.\"\n          runbook_url: \"https://github.com/john2ydep2-gt/PERO-J/blob/main/docs/COUNCIL_RUNBOOK.md\"\n          dashboard_url: \"https://grafana.peroj.network/d/dispute-council\"\n          action: \"Page council quorum members and alert ops channel to ensure prompt vote finalization.\"\n"
+  indexer_and_rpc_alerts.yml: "groups:\n  - name: indexer_and_rpc_alerts\n    rules:\n      - alert: IndexerStalled\n        expr: indexer_lag_ledgers > 100\n        for: 3m\n        labels:\n          severity: critical\n          service: indexer\n          tier: ingestion\n        annotations:\n          summary: \"Indexer stalled with ledger lag > 100\"\n          description: \"Indexer has fallen behind network ledger head by {{ $value }} ledgers for more than 3 minutes.\"\n          dashboard_url: \"https://grafana.peroj.network/d/indexer-overview\"\n          runbook_url: \"https://github.com/john2ydep2-gt/PERO-J/blob/main/docs/INDEXER_RUNBOOK.md\"\n          action: \"Inspect indexer logs, verify database connection pool status, and restart indexer if stalled.\"\n\n      - alert: RPCHighErrorRate\n        expr: rate(rpc_errors_total[5m]) > 0.05\n        for: 2m\n        labels:\n          severity: high\n          service: rpc-adapter\n          tier: infrastructure\n        annotations:\n          summary: \"High RPC failure burst detected\"\n          description: \"Stellar RPC error rate is {{ $value | humanizePercentage }} (>0.05) over the last 5 minutes.\"\n          dashboard_url: \"https://grafana.peroj.network/d/rpc-health\"\n          runbook_url: \"https://github.com/john2ydep2-gt/PERO-J/blob/main/docs/ORACLE_ADAPTER_FRESHNESS.md\"\n          action: \"Check Stellar RPC endpoint status, monitor rate limits, and failover to backup RPC provider.\"\n\n  - name: tls_certificate_alerts\n    rules:\n      - alert: TLSCertificateExpiringSoon\n        expr: tls_certificate_expiry_days < 15\n        for: 1h\n        labels:\n          severity: critical\n          service: tls\n          tier: infrastructure\n        annotations:\n          summary: \"TLS certificate expiring soon (< 15 days remaining)\"\n          description: \"TLS certificate for {{ $labels.instance }} expires in {{ $value }} days, which is below the 15-day threshold. Automated renewal may have failed.\"\n          dashboard_url: \"https://grafana.peroj.network/d/tls-certificates\"\n          runbook_url: \"https://github.com/john2ydep2-gt/PERO-J/blob/main/docs/TLS_CERTIFICATE_RUNBOOK.md\"\n          action: \"Verify certbot renewal status, inspect certbot logs, and manually renew the certificate if automated renewal has failed.\"\n\n      - alert: TLSCertificateRenewalFailed\n        expr: tls_certificate_renewal_failed == 1\n        for: 5m\n        labels:\n          severity: critical\n          service: tls\n          tier: infrastructure\n        annotations:\n          summary: \"Automated TLS certificate renewal failed\"\n          description: \"Automated Let's Encrypt certbot renewal has failed for {{ $labels.instance }}. Certificate may expire and cause platform downtime.\"\n          dashboard_url: \"https://grafana.peroj.network/d/tls-certificates\"\n          runbook_url: \"https://github.com/john2ydep2-gt/PERO-J/blob/main/docs/TLS_CERTIFICATE_RUNBOOK.md\"\n          action: \"Inspect certbot logs, verify DNS/HTTP challenge reachability, and run certbot renew manually to restore automated renewal.\""

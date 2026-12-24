@@ -7,7 +7,6 @@ data:
   alertmanager.yml: |
     global:
       resolve_timeout: 5m
-      slack_api_url: "http://localhost:5000/webhook/slack"
 
     route:
       group_by: ["alertname", "cluster", "service", "severity"]
@@ -34,23 +33,23 @@ data:
         slack_configs:
           - channel: "#alerts-monitoring"
             send_resolved: true
-            api_url: "http://localhost:5000/webhook/slack"
+            api_url_file: /etc/alertmanager/secrets/slack_api_url
 
       - name: "critical-pagerduty"
         pagerduty_configs:
-          - routing_key: "pagerduty_integration_key_placeholder"
+          - routing_key_file: /etc/alertmanager/secrets/pagerduty_routing_key
             send_resolved: true
 
       - name: "discord-notifications"
         webhook_configs:
-          - url: "http://localhost:5000/webhook/discord"
+          - url_file: /etc/alertmanager/secrets/discord_webhook_url
             send_resolved: true
 
       - name: "operations-alerts"
         slack_configs:
           - channel: "#ops-alerts"
             send_resolved: true
-            api_url: "http://localhost:5000/webhook/slack"
+            api_url_file: /etc/alertmanager/secrets/slack_api_url
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -67,8 +66,17 @@ spec:
       labels:
         app: alertmanager
     spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: alertmanager
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           image: prom/alertmanager:v0.27.0
           args:
             - "--config.file=/etc/alertmanager/alertmanager.yml"
@@ -80,12 +88,37 @@ spec:
               mountPath: /etc/alertmanager
             - name: storage-volume
               mountPath: /alertmanager
+            - name: alertmanager-secrets
+              mountPath: /etc/alertmanager/secrets
+              readOnly: true
+          readinessProbe:
+            httpGet: { path: /-/ready, port: 9093 }
+          livenessProbe:
+            httpGet: { path: /-/healthy, port: 9093 }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 250m, memory: 256Mi }
       volumes:
         - name: config-volume
           configMap:
             name: alertmanager-config
         - name: storage-volume
-          emptyDir: {}
+          persistentVolumeClaim:
+            claimName: alertmanager-data
+        - name: alertmanager-secrets
+          secret:
+            secretName: alertmanager-secrets
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: alertmanager-data
+  namespace: monitoring
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
 ---
 apiVersion: v1
 kind: Service

@@ -10,14 +10,26 @@ import { handleOracleSubmission } from "./handlers/oracle_submission.js";
 import { handleOracleDispute } from "./handlers/oracle_dispute.js";
 import { handleOracleFinalized } from "./handlers/oracle_finalized.js";
 import { health } from "./health-state.js";
-import { acquireAdvisoryLock, releaseAdvisoryLock } from "./advisoryLock.js";
-import { withRpcJitter } from "./rpcJitter.js";
-import { startDlqRetryWorker } from "./dlq-worker.js";
-import { startDriftDetector } from "./drift-detector.js";
-import { detectReorg } from "./reorg.js";
-import { startBondEscrowWorker } from "./bond-escrow-worker.js";
+import {
+  recordIndexerError,
+  recordIndexerLag,
+  recordProcessedEvents,
+  trackRpcRequest,
+} from "./metrics.js";
 
 dotenv.config();
+
+const NONCE_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+function startNoncePruner(database) {
+  const prune = () => database.pruneExpiredOracleNonces().catch((err) => {
+    console.error("[oracle nonce retention] prune failed:", err.message);
+  });
+  void prune();
+  const timer = setInterval(prune, NONCE_PRUNE_INTERVAL_MS);
+  timer.unref?.();
+  return () => clearInterval(timer);
+}
 
 export { health };
 
@@ -40,43 +52,73 @@ let rpc = new SorobanRpc.Server(RPC_URL, { allowHttp: true });
 
 /**
  * Recursively walk decoded topic/data values and collect every Stellar
- * public key (strkey `G…`, 56 chars) found in the structure.
+ * public key (strkey `G…`, 56 chars) and optionally contract addresses
+ * (strkey `C…`, 56 chars) found in the structure.
  *
  * Handles nested arrays and plain objects so addresses embedded in
  * structs, vectors, and maps are all discovered.
  *
  * @param {*} values - Decoded value(s) to scan.
  * @param {Set<string>} [found] - Accumulator for deduplication.
- * @returns {string[]} Deduplicated list of Stellar public keys.
+ * @param {object} [opts]
+ * @param {boolean} [opts.includeContracts=true] - Whether to collect C… contract addresses.
+ * @param {number} [opts.maxDepth=32] - Maximum recursion depth before bailing out.
+ * @param {WeakSet} [opts._visited] - Internal cycle-detection set (do not pass externally).
+ * @param {number} [opts._depth=0] - Internal recursion depth counter (do not pass externally).
+ * @returns {string[]} Deduplicated list of Stellar strkeys.
  */
-export function extractAddresses(values, found = new Set()) {
+export function extractAddresses(values, found = new Set(), { includeContracts = true, maxDepth = 32, _visited = new WeakSet(), _depth = 0 } = {}) {
+  if (_depth > maxDepth) {
+    return [...found];
+  }
+
   if (values === null || values === undefined) {
     return [...found];
   }
 
   if (typeof values === "string") {
-    if (values.length === 56 && values.startsWith("G")) {
-      try {
-        if (StrKey.isValidEd25519PublicKey(values)) {
-          found.add(values);
+    if (values.length === 56) {
+      if (values.startsWith("G")) {
+        try {
+          if (StrKey.isValidEd25519PublicKey(values)) {
+            found.add(values);
+          }
+        } catch {
+          // Not a valid strkey — ignore.
         }
-      } catch {
-        // Not a valid strkey — ignore.
+      } else if (includeContracts && values.startsWith("C")) {
+        try {
+          if (StrKey.isValidContract(values)) {
+            found.add(values);
+          }
+        } catch {
+          // Not a valid strkey — ignore.
+        }
       }
     }
     return [...found];
   }
 
+  const opts = { includeContracts, maxDepth, _visited, _depth: _depth + 1 };
+
   if (Array.isArray(values)) {
+    if (_visited.has(values)) {
+      return [...found];
+    }
+    _visited.add(values);
     for (const item of values) {
-      extractAddresses(item, found);
+      extractAddresses(item, found, opts);
     }
     return [...found];
   }
 
   if (typeof values === "object") {
+    if (_visited.has(values)) {
+      return [...found];
+    }
+    _visited.add(values);
     for (const value of Object.values(values)) {
-      extractAddresses(value, found);
+      extractAddresses(value, found, opts);
     }
   }
 
@@ -84,18 +126,16 @@ export function extractAddresses(values, found = new Set()) {
 }
 
 export async function indexLedger(ledger, rpcClient = rpc) {
-  const latestLedger = await withRpcJitter(() => rpcClient.getLatestLedger());
+  const latestLedger = await trackRpcRequest(() => rpcClient.getLatestLedger());
   const events = [];
   let cursor;
   while (true) {
-    const res = await withRpcJitter(() =>
-      rpcClient.getEvents({
-        startLedger: ledger,
-        cursor,
-        filters: [{ type: "contract" }],
-        limit: 200,
-      })
-    );
+    const res = await trackRpcRequest(() => rpcClient.getEvents({
+      startLedger: ledger,
+      cursor,
+      filters: [{ type: "contract" }],
+      limit: 200,
+    }));
     if (res.latestLedger !== latestLedger.sequence) {
       throw new Error(
         `RPC ledger changed during event fetch (${res.latestLedger} -> ${latestLedger.sequence}); retrying`
@@ -168,11 +208,12 @@ export async function indexLedger(ledger, rpcClient = rpc) {
   for (const decoded of batch) {
     console.log(`[${decoded.ledger}] ${decoded.function}: ${decoded.description}`);
   }
-  eventsProcessed.inc(batch.length);
+  recordProcessedEvents(batch.length);
 
   // Record the time we finished processing this ledger batch
   health.lastIndexedAt = Date.now();
   health.lastLedger = latestLedger.sequence;
+  recordIndexerLag(Math.max(0, latestLedger.sequence - ledger));
 
   return latestLedger.sequence;
 }
@@ -236,28 +277,6 @@ export function isExplorerUpdateEvent(ev) {
 }
 
 let shuttingDown = false;
-let stopCouncilInactivityMonitor;
-let stopDlqRetryWorker;
-let stopDriftDetector;
-let stopBondEscrowWorker;
-let reorgInterval;
-let inFlightLedger = null;
-
-/**
- * Roll back indexed state from a fork ledger onward inside a single
- * transaction and resume polling from that ledger.
- *
- * @param {number} forkLedger
- */
-async function rollbackFromFork(forkLedger) {
-  console.warn(`[reorg] fork detected at ledger ${forkLedger}; rolling back`);
-  await db.withTransaction(async (client) => {
-    await client.query("DELETE FROM events WHERE ledger >= $1", [forkLedger]);
-    await client.query("DELETE FROM bets WHERE ledger >= $1", [forkLedger]);
-    await client.query("DELETE FROM checkpoint_state WHERE ledger >= $1", [forkLedger]);
-  });
-  health.lastLedger = forkLedger - 1;
-}
 
 /**
  * Start background write workers. Only called while this instance holds
@@ -297,8 +316,6 @@ async function gracefulShutdown() {
     return;
   }
   shuttingDown = true;
-  stopCouncilInactivityMonitor?.();
-  stopBackgroundWorkers();
   console.log("Shutdown signal received, finishing current iteration…");
   try {
     if (inFlightLedger) {
@@ -323,4 +340,79 @@ process.on("SIGHUP", () => {
  * Run migrations before starting the API/poller.
  *
  * `db.init()` acquires its own Postgres advisory lock internally (see db.js),
- * so two indexer instances starting concurrently
+ * so two indexer instances starting concurrently cannot run migrations at the
+ * same time. There is no need for an additional outer lock here.
+ */
+async function runMigrations() {
+  await db.init();
+}
+
+async function run() {
+  await runMigrations();
+  await registerFixtures().catch((err) => {
+    console.error("[fixtures] failed to register ABI fixtures:", err.message);
+  });
+
+  startApi();
+
+  const stopDlqWorker = startDlqRetryWorker(db, (payload) => db.upsertEvent(payload));
+  const stopDriftDetector = startDriftDetector(db);
+  const stopNoncePruner = startNoncePruner(db);
+
+  await validateNetwork(rpc);
+
+  // Council inactivity paging runs only in the oracle daemon
+  // (oracle/src/monitors/council-inactivity.ts). Running a second copy here
+  // would page twice for the same dispute.
+
+  const persisted = await db.getCursor();
+  let cursor =
+    persisted ??
+    (START_LEDGER || (await trackRpcRequest(() => rpc.getLatestLedger())).sequence - 100);
+  if (persisted !== null) {
+    console.log(`Resuming after persisted ledger ${persisted}`);
+  }
+
+  let consecutiveErrors = 0;
+
+  while (!shuttingDown) {
+    try {
+      const forkLedger = await detectReorg((start, limit) =>
+        trackRpcRequest(() => fetchLedgerHashes(RPC_URL, start, limit))
+      );
+      if (forkLedger !== null) {
+        console.warn(`[reorg] ledger hash mismatch at ${forkLedger} — rolling back and re-indexing`);
+        await db.rollbackToLedger(forkLedger);
+        cursor = forkLedger;
+      }
+
+      const latest = await indexLedger(cursor);
+      const hashes = await trackRpcRequest(() => fetchLedgerHashes(RPC_URL, latest, 1));
+      if (hashes.has(latest)) {
+        await db.recordLedger(latest, hashes.get(latest), REORG_WINDOW);
+      }
+      cursor = latest + 1;
+      consecutiveErrors = 0;
+    } catch (err) {
+      consecutiveErrors++;
+      recordIndexerError();
+      console.error("Indexer error:", err.message);
+      if (consecutiveErrors >= RPC_ERROR_THRESHOLD) {
+        console.warn(`${consecutiveErrors} consecutive RPC errors — recreating RPC client`);
+        rpc = new SorobanRpc.Server(RPC_URL, { allowHttp: true });
+        consecutiveErrors = 0;
+      }
+    }
+    await new Promise((r) => setTimeout(r, POLL_MS));
+  }
+
+  stopDlqWorker();
+  stopDriftDetector();
+  stopNoncePruner();
+  await db.close();
+  process.exit(lockLost ? 1 : 0);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  run();
+}

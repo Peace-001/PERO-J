@@ -8,6 +8,7 @@
 #   • Redis       (provisioned for caching / rate-limit use)
 #   • Soroban     (stellar/quickstart local sandbox node)
 #   • Indexer     (Node.js API + poller, hot-reload via node --watch)
+#   • Oracle      (optional, `--profile oracle`: market submission + monitors)
 #   • Frontend    (Vite + React dev server, hot-reload)
 #   • Seed        (one-shot: pre-seeds test markets + simulated user accounts)
 #
@@ -40,6 +41,9 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
     ports:
       - "6379:6379"
     healthcheck:
@@ -117,11 +121,43 @@ services:
       API_ADMIN_KEY: ${API_ADMIN_KEY:-}
     ports:
       - "3001:3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     volumes:
       # Bind-mount the source so `node --watch` reloads on host edits.
       - ./indexer:/app
       # Keep the container-installed node_modules; don't shadow with host's.
       - /app/node_modules
+
+  # ── Oracle daemon (optional: `docker compose --profile oracle up`) ──────────
+  # Submits and finalizes markets with the hot wallet, so it only starts when
+  # the `oracle` profile is requested and ORACLE_HOT_WALLET_SECRET is set.
+  oracle:
+    profiles: ["oracle"]
+    build:
+      context: ./oracle
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgres://peroj:peroj@postgres:5432/peroj}
+      SOROBAN_RPC_URL: ${RPC_URL:-http://soroban:8000/soroban/rpc}
+      NETWORK_PASSPHRASE: ${NETWORK_PASSPHRASE:-Standalone Network ; February 2017}
+      ORACLE_CONTRACT_ID: ${ORACLE_CONTRACT_ID:-}
+      PERO_MARKET_CONTRACT_ID: ${PERO_MARKET_CONTRACT_ID:-}
+      ORACLE_COUNCIL_ROSTER: ${ORACLE_COUNCIL_ROSTER:-}
+      ORACLE_COUNCIL_QUORUM: ${ORACLE_COUNCIL_QUORUM:-}
+      PAGERDUTY_ROUTING_KEY: ${PAGERDUTY_ROUTING_KEY:-}
+      ORACLE_HOT_WALLET_SECRET: ${ORACLE_HOT_WALLET_SECRET:?set ORACLE_HOT_WALLET_SECRET to run the oracle}
+    ports:
+      - "9101:9101"
 
   # ── Seed (one-shot: pre-seeds test markets + simulated user accounts) ──────
   seed:
@@ -149,7 +185,7 @@ services:
     restart: unless-stopped
     depends_on:
       indexer:
-        condition: service_started
+        condition: service_healthy
     environment:
       # Vite proxies /api to the indexer via the compose network hostname.
       VITE_API_PROXY: ${VITE_API_PROXY:-http://indexer:3001}

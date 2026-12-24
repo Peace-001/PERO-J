@@ -1,0 +1,98 @@
+# PERO-J oracle daemon (issue #1360).
+#
+# Exactly one replica, and a Recreate rollout: the daemon submits transactions
+# from a single hot wallet, so two pods running at once (as a RollingUpdate
+# would allow) could submit or finalize the same market twice.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pero-oracle
+  labels:
+    app.kubernetes.io/name: pero-j
+    app.kubernetes.io/component: oracle
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pero-j
+      app.kubernetes.io/component: oracle
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pero-j
+        app.kubernetes.io/component: oracle
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9101"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      containers:
+        - name: oracle
+          image: pero-j-oracle:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: ORACLE_HEALTH_PORT
+              value: "9101"
+          envFrom:
+            - configMapRef:
+                name: pero-config
+            - secretRef:
+                name: pero-secrets
+          ports:
+            - name: health
+              containerPort: 9101
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: health
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          volumeMounts:
+            # tsx writes its transpile cache under the temp dir, and the root
+            # filesystem is read-only.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pero-oracle
+  labels:
+    app.kubernetes.io/name: pero-j
+    app.kubernetes.io/component: oracle
+spec:
+  selector:
+    app.kubernetes.io/name: pero-j
+    app.kubernetes.io/component: oracle
+  ports:
+    - name: health
+      port: 9101
+      targetPort: health

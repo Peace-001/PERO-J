@@ -12,9 +12,9 @@ const metrics = {
   incErrors(count = 1) { this.eventErrorsTotal += count; },
   renderPrometheus() {
     return [
-      '# HELP indexer_ledger_lag Current lag in ledgers behind blockchain tip',
-      '# TYPE indexer_ledger_lag gauge',
-      `indexer_ledger_lag ${this.ledgerLag}`,
+      '# HELP indexer_lag_ledgers Current lag in ledgers behind blockchain tip',
+      '# TYPE indexer_lag_ledgers gauge',
+      `indexer_lag_ledgers ${this.ledgerLag}`,
       '# HELP indexer_processed_events_total Total ledger events successfully indexed',
       '# TYPE indexer_processed_events_total counter',
       `indexer_processed_events_total ${this.processedEventsTotal}`,

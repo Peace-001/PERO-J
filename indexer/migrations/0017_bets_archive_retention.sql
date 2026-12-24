@@ -29,7 +29,8 @@ BEGIN
   IF p_dry_run THEN
     SELECT COUNT(*) INTO moved FROM (
       SELECT 1 FROM bets b JOIN markets m ON m.id = b.market_id
-       WHERE m.outcome IS NOT NULL
+       WHERE m.status IN ('resolved', 'finalized')
+         AND m.outcome IS NOT NULL
          AND m.updated_at < NOW() - make_interval(months => p_months)
        LIMIT p_batch
     ) s;
@@ -39,9 +40,12 @@ BEGIN
   WITH victims AS (
     SELECT b.tx_hash, b.event_index
       FROM bets b JOIN markets m ON m.id = b.market_id
-     WHERE m.outcome IS NOT NULL
+     WHERE m.status IN ('resolved', 'finalized')
+       AND m.outcome IS NOT NULL
        AND m.updated_at < NOW() - make_interval(months => p_months)
+     ORDER BY b.created_at
      LIMIT p_batch
+     FOR UPDATE OF b SKIP LOCKED
   ), del AS (
     DELETE FROM bets b USING victims v
      WHERE b.tx_hash = v.tx_hash AND b.event_index = v.event_index
@@ -55,3 +59,6 @@ BEGIN
   RETURN moved;
 END;
 $$ LANGUAGE plpgsql;
+
+CREATE INDEX IF NOT EXISTS idx_bets_archive_bettor_created_at
+  ON bets_archive (bettor, created_at DESC);

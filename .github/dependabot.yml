@@ -1,31 +1,50 @@
 version: 2
 updates:
   - package-ecosystem: "cargo"
-    directory: "/contracts/explorer"
+    directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      stellar-sdk:
+        patterns: ["@stellar/*"]
 
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
       interval: "weekly"
+    groups:
+      stellar-sdk:
+        patterns: ["@stellar/*"]
 
-  - package-ecosystem: "npm"
-    directory: "/backend"
-    schedule:
-      interval: "weekly"
+    groups:
+      stellar-sdk:
+        patterns: ["@stellar/*"]
 
   - package-ecosystem: "npm"
     directory: "/indexer"
     schedule:
       interval: "weekly"
+    groups:
+      stellar-sdk:
+        patterns: ["@stellar/*"]
 
   - package-ecosystem: "npm"
     directory: "/oracle"
     schedule:
       interval: "weekly"
+    groups:
+      stellar-sdk:
+        patterns: ["@stellar/*"]
 
   - package-ecosystem: "npm"
     directory: "/db"
+    schedule:
+      interval: "weekly"
+    groups:
+      stellar-sdk:
+        patterns: ["@stellar/*"]
+
+  - package-ecosystem: "npm"
+    directory: "/tests/e2e"
     schedule:
       interval: "weekly"

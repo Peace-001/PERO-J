@@ -115,9 +115,13 @@ function readProgress(
   };
 }
 
-// Same format as the indexer's monitor, so running both never pages twice.
-function dedupKey(disputeId: string, hours: number): string {
-  return `peroj-oracle-dispute-${disputeId}-council-inactivity-${hours}h`;
+/**
+ * One deterministic key per dispute. Each escalation (24h, 48h, 60h) re-triggers
+ * the same incident, so PagerDuty keeps a single open incident whose severity
+ * rises, and one "resolve" event closes it.
+ */
+export function dedupKey(disputeId: string): string {
+  return `council-inactivity-${disputeId}`;
 }
 
 async function escalate(
@@ -129,7 +133,7 @@ async function escalate(
   await triggerIncident(
     config.routingKey,
     {
-      dedupKey: dedupKey(progress.id, hours),
+      dedupKey: dedupKey(progress.id),
       summary: `Oracle dispute ${progress.id} has no council quorum after ${hours} hours (${progress.voted.length}/${config.quorum} votes)`,
       severity: hours >= 60 ? "critical" : "warning",
       source: "PERO-J Oracle council inactivity monitor",
@@ -151,18 +155,13 @@ async function escalate(
   );
 }
 
-async function resolveAll(
+/** Resolve the dispute's incident once it reaches quorum or is finalized or expired. */
+async function resolveDispute(
   disputeId: string,
   config: CouncilInactivityConfig,
   fetchImpl: FetchImpl,
 ): Promise<void> {
-  for (const hours of ESCALATION_HOURS) {
-    await resolveIncident(
-      config.routingKey,
-      dedupKey(disputeId, hours),
-      fetchImpl,
-    );
-  }
+  await resolveIncident(config.routingKey, dedupKey(disputeId), fetchImpl);
 }
 
 /**
@@ -195,7 +194,7 @@ export async function checkCouncilInactivity({
       continue;
     }
     try {
-      await resolveAll(id, config, fetchImpl);
+      await resolveDispute(id, config, fetchImpl);
       notified.delete(id);
     } catch (err) {
       failures.push(err);
@@ -209,7 +208,7 @@ export async function checkCouncilInactivity({
 
       if (progress.voted.length >= config.quorum) {
         if (previous !== undefined) {
-          await resolveAll(progress.id, config, fetchImpl);
+          await resolveDispute(progress.id, config, fetchImpl);
           notified.delete(progress.id);
         }
         continue;

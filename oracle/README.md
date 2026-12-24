@@ -138,3 +138,17 @@ deposit or settlement missing from the database trips the breaker.
 `npm run audit:bonds` runs one audit and exits non-zero on a violation.
 `npm run audit:bonds -- --reset` clears the breaker if the audit passes.
 The tables are created by the indexer migrations (`npm run migrate` in `indexer/`).
+
+## Request hardening and metrics
+
+Every adapter request is aborted after `timeoutMs` (default 10 s), refuses a body
+larger than `maxResponseBytes` (default 2 MiB) and rejects HTML/XML responses.
+Pass `schema` to `getJson` (a JSON-Schema subset, see `src/adapters/schema.js`)
+to fail fast on a payload of the wrong shape. Failures carry a deterministic
+`errorClass` (`RETRYABLE_HTTP`, `RATE_LIMITED`, `SCHEMA_MISMATCH`, `STALE_DATA`,
+`NON_RETRYABLE_HTTP`); only retryable ones are retried.
+
+The daemon serves Prometheus metrics at `/metrics` on `ORACLE_HEALTH_PORT`:
+`oracle_adapter_requests_total{adapter,status}`,
+`oracle_adapter_errors_total{adapter,class}` and the
+`oracle_adapter_request_duration_seconds` histogram, next to the daemon counters.
