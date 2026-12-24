@@ -8,6 +8,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Bug Fixes
 
+- Add indexer/scripts/generate-openapi.js referenced by prestart ([`4895d4a`](../../commit/4895d4a24c8e19b71a13c4d5c546cb51405a73fd))
+
+Closes [#1300](../../issues/1300), Closes [#1301](../../issues/1301), Closes [#1302](../../issues/1302), Closes [#1304](../../issues/1304)
+
+
 - Decode contract addresses (C...) in extractAddresses and add depth guard ([`b461b0e`](../../commit/b461b0e51a6f0f550d866effe63d7cd93e97e9eb))
 
 - Make the oracle the single council inactivity monitor with one dedup key per dispute ([#1361](../../issues/1361)) ([`8781a83`](../../commit/8781a83db072476ce87de6f29116fb336b86a15d))
@@ -1272,6 +1277,8 @@ Closes [#1385](../../issues/1385)
 
 
 ### Documentation
+
+- Auto-update CHANGELOG.md [skip ci] ([`dfbd009`](../../commit/dfbd00900e6b33a3024b3eb2b4616f646aaefb81))
 
 - Auto-update CHANGELOG.md [skip ci] ([`30bbaf7`](../../commit/30bbaf7c436533a57a2c525a5669b2463174e0e3))
 
