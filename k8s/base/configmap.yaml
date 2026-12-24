@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pero-config
+  labels:
+    app.kubernetes.io/part-of: pero
+    app.kubernetes.io/name: pero-config
+data:
+  NODE_ENV: "production"
+  LOG_LEVEL: "info"
+  INDEXER_PORT: "3001"
+  FRONTEND_PORT: "3000"
+  INDEXER_URL: "http://indexer:3001"
+  RPC_URL: "http://rpc:8545"
+  DATABASE_POOL_SIZE: "20"
+  ORACLE_CONTRACT_ID: ""
+  ORACLE_COUNCIL_ROSTER: ""
+  ORACLE_COUNCIL_QUORUM: ""
